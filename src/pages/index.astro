@@ -3,10 +3,12 @@
 import BaseLayout from "../layouts/BaseLayout.astro";
 import WaveEngine from "../components/WaveEngine.astro";
 import EngineeringSection from "../components/EngineeringSection.astro";
+import MissionSection from "../components/MissionSection.astro";
 ---
 
 <BaseLayout>
   <main>
+
     <section class="hero">
 
       <WaveEngine />
@@ -24,6 +26,8 @@ import EngineeringSection from "../components/EngineeringSection.astro";
 
     <EngineeringSection />
 
+    <MissionSection />
+
   </main>
 </BaseLayout>
 
@@ -33,10 +37,12 @@ import EngineeringSection from "../components/EngineeringSection.astro";
     isolation: isolate;
     overflow: hidden;
     min-height: calc(100svh - var(--header-height));
+
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
+
     text-align: center;
   }
 

@@ -1,0 +1,225 @@
+
+---
+const waves = Array.from({ length: 16 }, (_, i) => {
+  const points = Array.from({ length: 201 }, (_, j) => {
+    const u = j / 200;
+    const x = u * 800;
+
+    const y =
+      200 +
+      Math.sin(u * 10 + i * 0.15) *
+      Math.sin(Math.PI * u) *
+      (20 + i * 7);
+
+    return `${x},${y}`;
+  });
+
+  return {
+    path: `M ${points.join(" L ")}`,
+    opacity: 0.035 + i * 0.012,
+  };
+});
+---
+
+<section class="mission" id="mission">
+
+  <div class="mission-wave" aria-hidden="true">
+    <svg
+      viewBox="0 0 800 400"
+      fill="none"
+      preserveAspectRatio="xMidYMid slice"
+    >
+      {waves.map((wave) => (
+        <path
+          d={wave.path}
+          stroke="currentColor"
+          stroke-width="1"
+          opacity={wave.opacity}
+        />
+      ))}
+    </svg>
+  </div>
+
+  <div class="container mission-inner">
+
+    <div class="section-label">
+      <span class="label-line"></span>
+      02 / OUR MISSION
+    </div>
+
+    <div class="mission-grid">
+
+      <div class="mission-title">
+        <h2>
+          Power to<br />
+          <span>create.</span>
+        </h2>
+      </div>
+
+      <div class="mission-content">
+
+        <h3>ものづくりを、もっと身近に。</h3>
+
+        <p>
+          技術を学ぶこと。<br />
+          設計すること。<br />
+          新しいものを生み出すこと。
+        </p>
+
+        <p>
+          私たちは、すべての人が自由に
+          ものづくりに挑戦できる環境を目指します。
+        </p>
+
+        <a href="/about/" class="mission-link">
+          About elvext
+          <span aria-hidden="true">↗</span>
+        </a>
+
+      </div>
+
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .mission {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding-block: var(--section-padding);
+    border-top: 1px solid var(--color-border);
+
+    background:
+      radial-gradient(
+        ellipse at 90% 65%,
+        rgba(229, 245, 0, 0.10) 0%,
+        transparent 65%
+      ),
+      var(--color-background);
+  }
+
+  .mission-wave {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 65%;
+    height: 100%;
+    color: var(--color-primary);
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  .mission-wave svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .mission-inner {
+    position: relative;
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-primary);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+  }
+
+  .label-line {
+    width: 32px;
+    height: 2px;
+    background: var(--color-primary);
+  }
+
+  .mission-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: 64px;
+    margin-top: 56px;
+  }
+
+  h2 {
+    margin: 0;
+    color: var(--color-text);
+    font-size: clamp(56px, 8vw, 128px);
+    font-weight: 700;
+    letter-spacing: -0.065em;
+    line-height: 0.95;
+  }
+
+  h2 span {
+    color: var(--color-primary);
+  }
+
+  h3 {
+    margin: 0 0 24px;
+    color: var(--color-text);
+    font-size: clamp(20px, 2.2vw, 32px);
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    margin: 0 0 24px;
+    color: var(--color-muted);
+    font-size: 16px;
+    line-height: 2;
+  }
+
+  .mission-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 48px;
+    margin-top: 12px;
+    padding: 16px 24px;
+
+    background: var(--color-background);
+    color: var(--color-primary);
+    border: 1px solid var(--color-primary);
+
+    font-size: 14px;
+
+    transition:
+      background 0.25s ease,
+      color 0.25s ease;
+  }
+
+  .mission-link:hover {
+    background: var(--color-primary);
+    color: var(--color-background);
+  }
+
+  @media (max-width: 900px) {
+    .mission-grid {
+      grid-template-columns: 1fr;
+      gap: 40px;
+    }
+
+    .mission-wave {
+      width: 100%;
+      opacity: 0.5;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .mission-grid {
+      margin-top: 32px;
+      gap: 32px;
+    }
+
+    p {
+      font-size: 14px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mission-link {
+      transition: none;
+    }
+  }
+</style>
