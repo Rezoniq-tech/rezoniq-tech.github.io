@@ -1,0 +1,233 @@
+
+---
+const sections = [
+  {
+    number: "01",
+    title: "Design Tools",
+    description: "電源・電子回路の設計支援ツール",
+    href: "/engineering/tools/",
+    icon: "M5 2h14v20H5z M8 5h8v4H8z M8 13h2 M14 13h2 M8 17h2 M14 17h2",
+  },
+  {
+    number: "02",
+    title: "Technical Library",
+    description: "設計理論・技術資料・解説",
+    href: "/engineering/library/",
+    icon: "M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1 3-2 6-3 10-1V4c-2-1-6-2-10 1z M12 5v16",
+  },
+  {
+    number: "03",
+    title: "Simulation",
+    description: "回路解析・波形シミュレーション",
+    href: "/engineering/simulation/",
+    icon: "M2 12h3l4-8 6 16 4-8h3",
+  },
+  {
+    number: "04",
+    title: "Engineering Lab",
+    description: "実験・検証・研究開発",
+    href: "/engineering/lab/",
+    icon: "M9 3h6 M10 3v7L4 20a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1l-6-10V3 M7 16h10",
+  },
+];
+---
+
+<section class="engineering" id="engineering">
+  <div class="container">
+
+    <div class="section-label">
+      <span class="label-line"></span>
+      01 / ENGINEERING
+    </div>
+
+    <h2>Engineering starts here.</h2>
+
+    <p class="section-description">
+      設計する。学ぶ。試す。創造する。
+    </p>
+
+    <div class="engineering-grid">
+
+      {sections.map((item) => (
+        <a class="engineering-card" href={item.href}>
+
+          <div class="card-top">
+            <svg
+              width="40"
+              height="40"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.3"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d={item.icon} />
+            </svg>
+
+            <span class="card-number">
+              {item.number}
+            </span>
+          </div>
+
+          <div class="card-content">
+            <h3>{item.title}</h3>
+            <p>{item.description}</p>
+          </div>
+
+          <div class="card-arrow" aria-hidden="true">
+            ↗
+          </div>
+
+        </a>
+      ))}
+
+    </div>
+
+    <div class="section-footer">
+      <a href="/engineering/">
+        Explore Engineering →
+      </a>
+    </div>
+
+  </div>
+</section>
+
+<style>
+  .engineering {
+    padding-block: var(--section-padding);
+    border-top: 1px solid var(--color-border);
+    scroll-margin-top: var(--header-height);
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-primary);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+  }
+
+  .label-line {
+    width: 32px;
+    height: 2px;
+    background: var(--color-primary);
+  }
+
+  h2 {
+    margin: 24px 0 12px;
+    font-size: clamp(32px, 5vw, 64px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+
+  .section-description {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 16px;
+    letter-spacing: 0.08em;
+  }
+
+  .engineering-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-top: 48px;
+  }
+
+  .engineering-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 280px;
+    padding: 28px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    transition:
+      border-color 0.25s ease,
+      background 0.25s ease,
+      transform 0.25s ease;
+  }
+
+  .engineering-card:hover {
+    border-color: var(--color-primary);
+    background: #22251C;
+    transform: translateY(-4px);
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--color-primary);
+  }
+
+  .card-number {
+    color: var(--color-muted);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+  }
+
+  .card-content {
+    margin-top: 36px;
+  }
+
+  h3 {
+    margin: 0 0 12px;
+    font-size: 22px;
+    letter-spacing: -0.03em;
+  }
+
+  .card-content p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .card-arrow {
+    margin-top: auto;
+    padding-top: 20px;
+    text-align: right;
+    color: var(--color-primary);
+    font-size: 24px;
+  }
+
+  .section-footer {
+    margin-top: 32px;
+    text-align: right;
+  }
+
+  .section-footer a {
+    color: var(--color-primary);
+    font-size: 14px;
+  }
+
+  @media (max-width: 1100px) {
+    .engineering-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  @media (max-width: 540px) {
+    .engineering-grid {
+      grid-template-columns: 1fr;
+      margin-top: 32px;
+    }
+
+    .engineering-card {
+      min-height: 220px;
+      padding: 24px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .engineering-card {
+      transition: none;
+    }
+
+    .engineering-card:hover {
+      transform: none;
+    }
+  }
+</style>
