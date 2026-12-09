@@ -33,7 +33,7 @@ const categories = [
         description: "突入電流・サーミスタ選定",
         href: "/engineering/tools/ntc/",
         icon: "M9 3h6v12a5 5 0 1 1-6 0z M12 8v10",
-        available: false,
+        available: true,
       },
     ],
   },
@@ -154,7 +154,7 @@ const categories = [
                     </svg>
 
                     <span class="tool-status">
-                      {tool.available ? "AVAILABLE" : "IN DEVELOPMENT"}
+                      {tool.available ? (tool.href === "/engineering/tools/ntc/" ? "PUBLIC BETA" : "AVAILABLE") : "IN DEVELOPMENT"}
                     </span>
 
                   </div>
