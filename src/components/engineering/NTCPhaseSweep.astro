@@ -1,0 +1,976 @@
+
+<section class="sweep-panel">
+  <div class="panel-heading">
+    <span>09</span>
+    <h2>Phase Sweep Analysis</h2>
+  </div>
+
+  <p class="description">
+    Identify critical turn-on phases using
+    electrothermal simulation across the AC cycle.
+  </p>
+
+  <div class="sweep-settings">
+    <label>
+      Phase Resolution
+      <select id="sweep-step">
+        <option value="1" selected>1° — Fine</option>
+        <option value="5">5° — Standard</option>
+        <option value="10">10° — Quick</option>
+      </select>
+    </label>
+
+    <label>
+      Simulation Range
+      <output>0° – 360°</output>
+    </label>
+  </div>
+
+  <button id="sweep-run" type="button">
+    Run Phase Sweep
+  </button>
+
+  <div class="progress-track">
+    <div id="sweep-progress"></div>
+  </div>
+
+  <div id="sweep-status" class="status" role="status">
+    Ready to run phase sweep.
+  </div>
+
+  <div class="chart-container">
+    <h3>Peak Inrush Current vs. Phase</h3>
+    <svg id="sweep-current-chart"
+      viewBox="0 0 640 300"
+      role="img"
+      aria-label="Peak current versus phase">
+    </svg>
+  </div>
+
+  <div class="chart-container">
+    <h3>Peak NTC Temperature vs. Phase</h3>
+    <svg id="sweep-temperature-chart"
+      viewBox="0 0 640 300"
+      role="img"
+      aria-label="Peak temperature versus phase">
+    </svg>
+  </div>
+
+  <div class="chart-container">
+    <h3>NTC Absorbed Energy vs. Phase</h3>
+    <svg id="sweep-energy-chart"
+      viewBox="0 0 640 300"
+      role="img"
+      aria-label="Absorbed energy versus phase">
+    </svg>
+  </div>
+
+  <div class="result-grid">
+    <div class="result-card">
+      <p>Maximum Peak Current</p>
+      <strong id="sweep-max-current">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Critical Current Phase</p>
+      <strong id="sweep-current-phase">—</strong>
+      <span>°</span>
+    </div>
+
+    <div class="result-card">
+      <p>Minimum Peak Current</p>
+      <strong id="sweep-min-current">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Minimum Current Phase</p>
+      <strong id="sweep-min-phase">—</strong>
+      <span>°</span>
+    </div>
+
+    <div class="result-card">
+      <p>Maximum NTC Temperature</p>
+      <strong id="sweep-max-temperature">—</strong>
+      <span>°C</span>
+    </div>
+
+    <div class="result-card">
+      <p>Critical Temperature Phase</p>
+      <strong id="sweep-temperature-phase">—</strong>
+      <span>°</span>
+    </div>
+
+    <div class="result-card">
+      <p>Maximum NTC Energy</p>
+      <strong id="sweep-max-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>Critical Energy Phase</p>
+      <strong id="sweep-energy-phase">—</strong>
+      <span>°</span>
+    </div>
+
+    <div class="result-card">
+      <p>Average Peak Current</p>
+      <strong id="sweep-average">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak Current Variation</p>
+      <strong id="sweep-variation">—</strong>
+      <span>%</span>
+    </div>
+
+    <div class="result-card">
+      <p>Current Target Compliance</p>
+      <strong id="sweep-compliance">—</strong>
+      <span>%</span>
+    </div>
+
+    <div class="result-card">
+      <p>Unique Phases Evaluated</p>
+      <strong id="sweep-count">—</strong>
+    </div>
+  </div>
+
+  <div class="notice">
+    <h3>Model Limitations</h3>
+    <p>
+      Results are based on the electrothermal model
+      and the selected phase resolution.
+      Maximum values between sampled phases may
+      not be captured.
+    </p>
+    <p>
+      Current, temperature, and absorbed energy
+      may reach their maximum values at different
+      turn-on phases.
+    </p>
+    <p>
+      Default component parameters are illustrative.
+      Current-limit compliance does not guarantee
+      component safety.
+    </p>
+  </div>
+</section>
+
+<script>
+  import {
+    calculateNTCPhaseSweep,
+    type NTCPhaseSweepPoint
+  } from "../../lib/engineering/ntc-sweep";
+
+  import type {
+    NTCThermalParameters
+  } from "../../lib/engineering/ntc-thermal";
+
+  const runButton =
+    document.querySelector<HTMLButtonElement>(
+      "#sweep-run"
+    )!;
+
+  const status =
+    document.getElementById("sweep-status")!;
+
+  const progress =
+    document.getElementById("sweep-progress")!;
+
+  const currentChart =
+    document.querySelector<SVGSVGElement>(
+      "#sweep-current-chart"
+    )!;
+
+  const temperatureChart =
+    document.querySelector<SVGSVGElement>(
+      "#sweep-temperature-chart"
+    )!;
+
+  const energyChart =
+    document.querySelector<SVGSVGElement>(
+      "#sweep-energy-chart"
+    )!;
+
+  const resultIds = [
+    "sweep-max-current",
+    "sweep-current-phase",
+    "sweep-min-current",
+    "sweep-min-phase",
+    "sweep-max-temperature",
+    "sweep-temperature-phase",
+    "sweep-max-energy",
+    "sweep-energy-phase",
+    "sweep-average",
+    "sweep-variation",
+    "sweep-compliance",
+    "sweep-count"
+  ];
+
+  let hasResult = false;
+  let running = false;
+  let revision = 0;
+
+  function read(id: string): number {
+    const element =
+      document.getElementById(id) as
+        HTMLInputElement |
+        HTMLSelectElement |
+        null;
+
+    if (
+      !element ||
+      element.value.trim() === "" ||
+      !element.checkValidity()
+    ) {
+      throw new Error(
+        `Invalid parameter: ${id}`
+      );
+    }
+
+    const value = Number(element.value);
+
+    if (!Number.isFinite(value)) {
+      throw new Error(
+        `Invalid number: ${id}`
+      );
+    }
+
+    return value;
+  }
+
+  function write(
+    id: string,
+    value: string
+  ) {
+    const element =
+      document.getElementById(id);
+
+    if (element) {
+      element.textContent = value;
+    }
+  }
+
+  function format(
+    value: number,
+    digits = 2
+  ): string {
+    if (!Number.isFinite(value)) {
+      return "—";
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits
+    });
+  }
+
+  function niceStep(value: number) {
+    if (value <= 0) return 1;
+
+    const magnitude =
+      10 ** Math.floor(Math.log10(value));
+
+    const normalized =
+      value / magnitude;
+
+    return magnitude * (
+      normalized <= 1 ? 1 :
+      normalized <= 2 ? 2 :
+      normalized <= 5 ? 5 : 10
+    );
+  }
+
+  type Metric =
+    "peakCurrent" |
+    "peakTemperature" |
+    "ntcEnergy";
+
+  function drawChart(
+    chart: SVGSVGElement,
+    points: NTCPhaseSweepPoint[],
+    metric: Metric,
+    color: string,
+    axisLabel: string,
+    criticalPhase: number,
+    target?: number
+  ) {
+    const left = 70;
+    const right = 610;
+    const top = 30;
+    const bottom = 245;
+
+    const values =
+      points.map(p => p[metric]);
+
+    if (target !== undefined) {
+      values.push(target);
+    }
+
+    const minimum =
+      metric === "peakTemperature"
+        ? Math.min(...values)
+        : 0;
+
+    const maximum =
+      Math.max(...values);
+
+    const span = Math.max(
+      maximum - minimum,
+      Math.abs(maximum) * 0.05,
+      0.01
+    );
+
+    const step = niceStep(span / 5);
+
+    const yMin =
+      Math.floor(minimum / step) * step;
+
+    const yMax = Math.max(
+      yMin + step,
+      Math.ceil(maximum / step) * step
+    );
+
+    const x = (phase: number) =>
+      left + phase / 360 * (right - left);
+
+    const y = (value: number) =>
+      bottom -
+      (value - yMin) /
+      (yMax - yMin) *
+      (bottom - top);
+
+    let svg = "";
+
+    for (let i = 0; i <= 5; i++) {
+      const ratio = i / 5;
+
+      const value =
+        yMin + ratio * (yMax - yMin);
+
+      const py = y(value);
+
+      svg += `
+        <line
+          x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"/>
+
+        <text
+          x="${left - 10}"
+          y="${py + 4}"
+          text-anchor="end"
+          fill="#A1A1AA"
+          font-size="11">
+          ${format(value)}
+        </text>
+      `;
+    }
+
+    for (let phase = 0;
+      phase <= 360;
+      phase += 45
+    ) {
+      const px = x(phase);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"/>
+
+        <text
+          x="${px}"
+          y="${bottom + 22}"
+          text-anchor="middle"
+          fill="#A1A1AA"
+          font-size="11">
+          ${phase}°
+        </text>
+      `;
+    }
+
+    svg += `
+      <path
+        d="M${left} ${top}
+        V${bottom} H${right}"
+        stroke="#777980"
+        fill="none"/>
+
+      <text
+        x="${left}" y="15"
+        fill="${color}"
+        font-size="12">
+        ${axisLabel}
+      </text>
+
+      <text
+        x="${(left + right) / 2}"
+        y="290"
+        text-anchor="middle"
+        fill="#A1A1AA"
+        font-size="12">
+        Turn-on Phase [°]
+      </text>
+    `;
+
+    if (target !== undefined) {
+      const py = y(target);
+
+      svg += `
+        <line
+          x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#FF7777"
+          stroke-dasharray="6 4"/>
+
+        <text
+          x="${right - 5}"
+          y="${py - 6}"
+          text-anchor="end"
+          fill="#FF7777"
+          font-size="11">
+          Target: ${format(target)} A
+        </text>
+      `;
+    }
+
+    const path = points.map((p, i) =>
+      `${i === 0 ? "M" : "L"}
+      ${x(p.phase)} ${y(p[metric])}`
+    ).join(" ");
+
+    svg += `
+      <path
+        d="${path}"
+        stroke="${color}"
+        stroke-width="2.5"
+        fill="none"
+        stroke-linejoin="round"/>
+    `;
+
+    const critical = points.find(
+      p => p.phase === criticalPhase
+    );
+
+    if (critical) {
+      const px = x(critical.phase);
+      const py = y(critical[metric]);
+
+      svg += `
+        <line
+          x1="${px}" y1="${py}"
+          x2="${px}" y2="${bottom}"
+          stroke="${color}"
+          stroke-dasharray="4 4"
+          opacity="0.6"/>
+
+        <circle
+          cx="${px}" cy="${py}"
+          r="4.5"
+          fill="${color}"/>
+      `;
+    }
+
+    chart.innerHTML = svg;
+  }
+
+  function clearResults() {
+    for (const id of resultIds) {
+      write(id, "—");
+    }
+
+    currentChart.innerHTML = "";
+    temperatureChart.innerHTML = "";
+    energyChart.innerHTML = "";
+
+    progress.style.width = "0%";
+    hasResult = false;
+  }
+
+  function markStale() {
+    revision++;
+
+    if (!hasResult && !running) return;
+
+    clearResults();
+
+    status.textContent =
+      "Parameters changed. Run phase sweep again.";
+
+    status.className = "status stale";
+  }
+
+  function readParameters():
+    NTCThermalParameters {
+
+    return {
+      vac: read("vac"),
+      capacitance: read("capacitance"),
+      r25: read("r25"),
+      beta: read("beta"),
+      temperature: read("temperature"),
+      seriesResistance: read("seriesResistance"),
+      initialVoltage: read("initialVoltage"),
+      targetCurrent: read("targetCurrent"),
+
+      frequency: read("ac-frequency"),
+      phase: 0,
+      duration: read("ac-duration") / 1000,
+
+      ambientTemperature: read("thermal-ambient"),
+      thermalResistance: read("thermal-rth"),
+      thermalCapacitance: read("thermal-cth")
+    };
+  }
+
+  async function runSweep() {
+    if (running) return;
+
+    running = true;
+
+    const startRevision = revision;
+
+    clearResults();
+
+    runButton.disabled = true;
+    runButton.textContent = "Calculating...";
+
+    status.textContent =
+      "Running electrothermal phase sweep...";
+
+    status.className = "status";
+
+    progress.classList.add("running");
+
+    try {
+      const parameters = readParameters();
+
+      const phaseStep =
+        read("sweep-step");
+
+      // Allow the loading state to render
+      await new Promise<void>(resolve => {
+        setTimeout(resolve, 50);
+      });
+
+      const start = performance.now();
+
+      const result = calculateNTCPhaseSweep(
+        parameters,
+        phaseStep
+      );
+
+      const elapsed =
+        (performance.now() - start) / 1000;
+
+      if (revision !== startRevision) {
+        status.textContent =
+          "Parameters changed. Run phase sweep again.";
+
+        status.className = "status stale";
+        return;
+      }
+
+      drawChart(
+        currentChart,
+        result.points,
+        "peakCurrent",
+        "#E5F500",
+        "Peak Current [A]",
+        result.criticalCurrentPhase,
+        parameters.targetCurrent
+      );
+
+      drawChart(
+        temperatureChart,
+        result.points,
+        "peakTemperature",
+        "#FF9A85",
+        "Temperature [°C]",
+        result.criticalTemperaturePhase
+      );
+
+      drawChart(
+        energyChart,
+        result.points,
+        "ntcEnergy",
+        "#72B8F5",
+        "Absorbed Energy [J]",
+        result.criticalEnergyPhase
+      );
+
+      write("sweep-max-current",
+        format(result.maximumPeakCurrent));
+
+      write("sweep-current-phase",
+        format(result.criticalCurrentPhase, 1));
+
+      write("sweep-min-current",
+        format(result.minimumPeakCurrent));
+
+      write("sweep-min-phase",
+        format(result.minimumCurrentPhase, 1));
+
+      write("sweep-max-temperature",
+        format(result.maximumTemperature));
+
+      write("sweep-temperature-phase",
+        format(result.criticalTemperaturePhase, 1));
+
+      write("sweep-max-energy",
+        format(result.maximumNTCEnergy));
+
+      write("sweep-energy-phase",
+        format(result.criticalEnergyPhase, 1));
+
+      write("sweep-average",
+        format(result.averagePeakCurrent));
+
+      write("sweep-variation",
+        result.currentVariation === null
+          ? "—"
+          : format(result.currentVariation));
+
+      write("sweep-compliance",
+        format(result.complianceRate));
+
+      write("sweep-count",
+        String(result.simulationCount));
+
+      const message = result.meetsTarget
+        ? "All sampled phases are within the specified current target."
+        : "The current target is exceeded at one or more sampled phases.";
+
+      status.textContent =
+        `${message} Completed in ${format(elapsed)} s.`;
+
+      status.className = result.meetsTarget
+        ? "status pass"
+        : "status fail";
+
+      progress.style.width = "100%";
+
+      hasResult = true;
+
+    } catch (error) {
+      console.error(
+        "NTC Phase Sweep Error:",
+        error
+      );
+
+      clearResults();
+
+      status.textContent =
+        error instanceof Error
+          ? error.message
+          : "Phase sweep failed.";
+
+      status.className = "status fail";
+
+    } finally {
+      progress.classList.remove("running");
+
+      running = false;
+
+      runButton.disabled = false;
+
+      runButton.textContent =
+        "Run Phase Sweep";
+    }
+  }
+
+  runButton.addEventListener(
+    "click",
+    runSweep
+  );
+
+  const form =
+    document.getElementById("ntc-form");
+
+  form?.addEventListener(
+    "input",
+    markStale
+  );
+
+  form?.addEventListener(
+    "reset",
+    markStale
+  );
+
+  for (const id of [
+    "ac-frequency",
+    "ac-duration",
+    "thermal-ambient",
+    "thermal-rth",
+    "thermal-cth",
+    "sweep-step"
+  ]) {
+    const element =
+      document.getElementById(id);
+
+    element?.addEventListener(
+      "input",
+      markStale
+    );
+
+    element?.addEventListener(
+      "change",
+      markStale
+    );
+  }
+</script>
+
+<style>
+  .sweep-panel {
+    --accent: #E5F500;
+    --muted: #A1A1AA;
+    --border: #303238;
+
+    min-width: 0;
+    padding: 24px;
+    background: #17181C;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .panel-heading span {
+    color: var(--accent);
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 24px;
+  }
+
+  .sweep-settings,
+  .result-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .sweep-settings {
+    margin-bottom: 20px;
+  }
+
+  label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  select,
+  output {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 10px;
+    padding: 12px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #F4F4F5;
+    font-family: inherit;
+    font-size: 14px;
+    color-scheme: dark;
+  }
+
+  select:focus {
+    outline: 1px solid var(--accent);
+  }
+
+  output {
+    color: var(--accent);
+  }
+
+  button {
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--accent);
+    border-radius: 6px;
+    background: var(--accent);
+    color: #101114;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.2s;
+  }
+
+  button:hover {
+    opacity: 0.85;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+  }
+
+  .progress-track {
+    height: 4px;
+    margin-top: 14px;
+    overflow: hidden;
+    background: #303238;
+    border-radius: 4px;
+  }
+
+  #sweep-progress {
+    width: 0;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s;
+  }
+
+  #sweep-progress.running {
+    width: 30% !important;
+    animation: sweep-loading
+      1.2s ease-in-out infinite;
+  }
+
+  @keyframes sweep-loading {
+    from {
+      transform: translateX(-100%);
+    }
+
+    to {
+      transform: translateX(340%);
+    }
+  }
+
+  .status {
+    padding: 12px 16px;
+    margin: 20px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .status.pass {
+    color: var(--accent);
+    background: #202316;
+    border-color: #596020;
+  }
+
+  .status.fail {
+    color: #FF9A85;
+    background: #291C1A;
+    border-color: #673D35;
+  }
+
+  .status.stale {
+    color: #FFC46B;
+    background: #292218;
+    border-color: #66502C;
+  }
+
+  .chart-container {
+    padding: 16px;
+    margin-bottom: 16px;
+    background: #101114;
+    border-radius: 8px;
+  }
+
+  .chart-container h3 {
+    margin: 0 0 20px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  svg:empty {
+    display: none;
+  }
+
+  .result-card {
+    padding: 20px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .result-card p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 14px;
+  }
+
+  .result-card strong {
+    color: var(--accent);
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-card span {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .notice {
+    margin-top: 24px;
+    padding: 16px;
+    background: #101114;
+    border-left: 2px solid var(--accent);
+  }
+
+  .notice h3 {
+    margin: 0 0 10px;
+    font-size: 13px;
+  }
+
+  .notice p {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .notice p:last-child {
+    margin-bottom: 0;
+  }
+
+  @media (max-width: 480px) {
+    .sweep-panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .sweep-settings,
+    .result-grid {
+      gap: 8px;
+    }
+  }
+</style>
