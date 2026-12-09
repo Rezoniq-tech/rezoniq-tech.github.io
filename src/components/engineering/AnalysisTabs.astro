@@ -1,0 +1,215 @@
+
+---
+interface Props {
+  tabs: {
+    id: string;
+    label: string;
+  }[];
+}
+
+const { tabs } = Astro.props;
+---
+
+<div
+  class="analysis-tabs"
+  role="tablist"
+  aria-label="Analysis modes"
+>
+  {tabs.map((tab, index) => (
+    <button
+      type="button"
+      role="tab"
+      id={`tab-${tab.id}`}
+      data-tab={tab.id}
+      aria-controls={`panel-${tab.id}`}
+      aria-selected={index === 0 ? "true" : "false"}
+      tabindex={index === 0 ? 0 : -1}
+      class:list={[
+        "tab-button",
+        { active: index === 0 }
+      ]}
+    >
+      <span class="tab-number">
+        {String(index + 1).padStart(2, "0")}
+      </span>
+
+      <span class="tab-label">
+        {tab.label}
+      </span>
+    </button>
+  ))}
+</div>
+
+<script>
+  document
+    .querySelectorAll<HTMLElement>(".analysis-tabs")
+    .forEach(tabList => {
+
+      const buttons = Array.from(
+        tabList.querySelectorAll<HTMLButtonElement>(
+          "[data-tab]"
+        )
+      );
+
+      function activate(
+        selected: HTMLButtonElement,
+        focus = false
+      ) {
+        for (const button of buttons) {
+          const active = button === selected;
+
+          button.classList.toggle(
+            "active",
+            active
+          );
+
+          button.setAttribute(
+            "aria-selected",
+            String(active)
+          );
+
+          button.tabIndex = active ? 0 : -1;
+
+          const panelId =
+            button.getAttribute("aria-controls");
+
+          const panel = panelId
+            ? document.getElementById(panelId)
+            : null;
+
+          if (panel) {
+            panel.hidden = !active;
+          }
+        }
+
+        if (focus) {
+          selected.focus();
+        }
+      }
+
+      buttons.forEach((button, index) => {
+        button.addEventListener("click", () => {
+          activate(button);
+        });
+
+        button.addEventListener("keydown", event => {
+          let nextIndex = index;
+
+          switch (event.key) {
+            case "ArrowRight":
+              nextIndex =
+                (index + 1) % buttons.length;
+              break;
+
+            case "ArrowLeft":
+              nextIndex =
+                (index - 1 + buttons.length) %
+                buttons.length;
+              break;
+
+            case "Home":
+              nextIndex = 0;
+              break;
+
+            case "End":
+              nextIndex = buttons.length - 1;
+              break;
+
+            default:
+              return;
+          }
+
+          event.preventDefault();
+
+          activate(
+            buttons[nextIndex],
+            true
+          );
+        });
+      });
+
+      if (buttons.length > 0) {
+        activate(buttons[0]);
+      }
+    });
+</script>
+
+<style>
+  .analysis-tabs {
+    display: grid;
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+
+    gap: 6px;
+    padding: 8px;
+
+    background: #17181C;
+    border: 1px solid #303238;
+    border-radius: 12px;
+  }
+
+  .tab-button {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+
+    min-width: 0;
+    min-height: 48px;
+    padding: 12px;
+
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+
+    color: #A1A1AA;
+    font-family: inherit;
+    font-size: 12px;
+    text-align: left;
+
+    cursor: pointer;
+
+    transition:
+      background 0.2s,
+      color 0.2s,
+      border-color 0.2s;
+  }
+
+  .tab-button:hover {
+    background: #202126;
+    color: #F4F4F5;
+  }
+
+  .tab-button.active {
+    background: #252819;
+    border-color: #596020;
+    color: #E5F500;
+  }
+
+  .tab-button:focus-visible {
+    outline: 2px solid #E5F500;
+    outline-offset: 2px;
+  }
+
+  .tab-number {
+    font-family: monospace;
+    font-size: 10px;
+    opacity: 0.65;
+  }
+
+  .tab-label {
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 600px) {
+    .analysis-tabs {
+      grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+    }
+
+    .tab-button {
+      padding: 10px;
+    }
+  }
+</style>

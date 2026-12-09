@@ -1,40 +1,87 @@
+
 ---
-const brand = "elvext";
+import BaseLayout from "../layouts/BaseLayout.astro";
+import WaveEngine from "../components/WaveEngine.astro";
+import EngineeringSection from "../components/EngineeringSection.astro";
+import MissionSection from "../components/MissionSection.astro";
 ---
 
-<html lang="ja">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{brand}</title>
-  </head>
+<BaseLayout>
+  <main>
 
-  <body>
-    <h1>{brand}</h1>
-    <p>Power to create.</p>
-  </body>
-</html>
+    <section class="hero">
+
+      <WaveEngine />
+
+      <div class="hero-content">
+        <h1>elvext</h1>
+        <p>Power to create.</p>
+      </div>
+
+      <div class="hero-caption">
+        ELVEXT / WAVE ENGINE 01
+      </div>
+
+    </section>
+
+    <EngineeringSection />
+
+    <MissionSection />
+
+  </main>
+</BaseLayout>
 
 <style>
-  body {
-    margin: 0;
-    min-height: 100vh;
+  .hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: calc(100svh - var(--header-height));
+
     display: flex;
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    background: #101114;
-    font-family: Arial, sans-serif;
+
+    text-align: center;
+  }
+
+  .hero-content {
+    position: relative;
+    z-index: 1;
+    padding: 24px;
   }
 
   h1 {
-    color: #E5F500;
-    font-size: 80px;
     margin: 0;
+    color: var(--color-primary);
+    font-size: clamp(64px, 10vw, 120px);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1;
   }
 
   p {
-    color: #FFFFFF;
-    font-size: 20px;
+    margin: 24px 0 0;
+    color: var(--color-text);
+    font-size: clamp(18px, 2vw, 24px);
+    letter-spacing: 0.04em;
+  }
+
+  .hero-caption {
+    position: absolute;
+    bottom: 24px;
+    left: 32px;
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.18em;
+  }
+
+  @media (max-width: 768px) {
+    .hero-caption {
+      bottom: 16px;
+      left: 16px;
+      font-size: 9px;
+    }
   }
 </style>

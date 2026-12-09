@@ -1,0 +1,425 @@
+---
+import BaseLayout from "../../../layouts/BaseLayout.astro";
+
+const categories = [
+  {
+    number: "01",
+    title: "Power Electronics",
+    description: "パワーエレクトロニクス・電源設計",
+    tools: [
+      {
+        title: "LLC Resonant Converter",
+        description: "共振周波数・ゲイン特性・共振タンク設計",
+        href: "/engineering/tools/llc/",
+        icon: "M2 12h3l4-8 6 16 4-8h3",
+        available: false,
+      },
+      {
+        title: "PFC Inductor",
+        description: "インダクタンス・リップル電流設計",
+        href: "/engineering/tools/pfc/",
+        icon: "M2 12h2a2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 4 0 2 2 0 0 1 4 0h2",
+        available: false,
+      },
+      {
+        title: "Hold-up Time",
+        description: "保持時間・平滑コンデンサ容量計算",
+        href: "/engineering/tools/hold-up/",
+        icon: "M12 8v5l3 2 M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z",
+        available: false,
+      },
+      {
+        title: "NTC Thermistor",
+        description: "突入電流・サーミスタ選定",
+        href: "/engineering/tools/ntc/",
+        icon: "M9 3h6v12a5 5 0 1 1-6 0z M12 8v10",
+        available: false,
+      },
+    ],
+  },
+  {
+    number: "02",
+    title: "Circuit Design",
+    description: "電子回路・アナログ回路設計",
+    tools: [
+     {
+         title: "RC Delay Circuit",
+         description: "時定数・充放電・遅延時間計算",
+         href: "/engineering/tools/rc-delay/",
+         icon: "M2 20h20 M2 20V3 M3 19C6 6 12 5 22 5",
+         available: true,
+         },
+      {
+        title: "Voltage Divider",
+        description: "抵抗分圧・抵抗値計算",
+        href: "/engineering/tools/voltage-divider/",
+        icon: "M12 2v3 M9 5h6v5H9z M12 10v4h8 M9 14h6v5H9z M12 19v3",
+        available: false,
+      },
+      {
+        title: "RC Filter",
+        description: "カットオフ周波数・周波数特性",
+        href: "/engineering/tools/rc-filter/",
+        icon: "M2 4v16h20 M3 7h7c4 0 4 10 12 10",
+        available: false,
+      },
+      {
+        title: "Hysteresis Comparator",
+        description: "ヒステリシス幅・上下閾値設計",
+        href: "/engineering/tools/hysteresis/",
+        icon: "M5 3l15 9L5 21z M1 8h4 M1 16h4 M20 12h3 M7 8h3 M8.5 6.5v3 M7 16h3",
+        available: false,
+      },
+    ],
+  },
+];
+---
+
+<BaseLayout>
+  <main>
+
+    <section class="tools-hero">
+      <div class="container">
+
+        <nav class="breadcrumb" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span>/</span>
+          <a href="/engineering/">Engineering</a>
+          <span>/</span>
+          <span aria-current="page">Design Tools</span>
+        </nav>
+
+        <div class="section-label">
+          <span class="label-line"></span>
+          ENGINEERING / 01
+        </div>
+
+        <h1>Design Tools.</h1>
+
+        <p class="tagline">
+          Design with confidence.
+        </p>
+
+        <p class="description">
+          設計を、もっとシンプルに。<br />
+          電源・電子回路の設計を支援するエンジニアリングツール。
+        </p>
+
+      </div>
+    </section>
+
+    {categories.map((category) => (
+      <section class="tool-category">
+        <div class="container">
+
+          <div class="section-label">
+            <span class="label-line"></span>
+            {category.number} / DESIGN TOOLS
+          </div>
+
+          <h2>{category.title}</h2>
+
+          <p class="category-description">
+            {category.description}
+          </p>
+
+          <div class="tool-grid">
+
+            {category.tools.map((tool) => {
+              const Tag = tool.available ? "a" : "article";
+
+              return (
+                <Tag
+                  class:list={[
+                    "tool-card",
+                    { available: tool.available }
+                  ]}
+                  href={tool.available ? tool.href : undefined}
+                >
+
+                  <div class="card-top">
+
+                    <svg
+                      width="36"
+                      height="36"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.3"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d={tool.icon} />
+                    </svg>
+
+                    <span class="tool-status">
+                      {tool.available ? "AVAILABLE" : "IN DEVELOPMENT"}
+                    </span>
+
+                  </div>
+
+                  <div class="card-content">
+                    <h3>{tool.title}</h3>
+                    <p>{tool.description}</p>
+                  </div>
+
+                  <div class="card-footer">
+                    {tool.available ? (
+                      <span>Open Tool ↗</span>
+                    ) : (
+                      <span class="coming-soon">Coming soon</span>
+                    )}
+                  </div>
+
+                </Tag>
+              );
+            })}
+
+          </div>
+        </div>
+      </section>
+    ))}
+
+    <section class="tools-footer">
+      <div class="container">
+        <a href="/engineering/">
+          ← Back to Engineering
+        </a>
+
+        <span>ELVEXT / DESIGN TOOLS</span>
+      </div>
+    </section>
+
+  </main>
+</BaseLayout>
+
+<style>
+  .tools-hero {
+    padding-block: 40px 96px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .breadcrumb {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 80px;
+    font-size: 13px;
+    color: var(--color-muted);
+  }
+
+  .breadcrumb a:hover {
+    color: var(--color-primary);
+  }
+
+  .breadcrumb span[aria-current="page"] {
+    color: var(--color-primary);
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-primary);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+  }
+
+  .label-line {
+    width: 32px;
+    height: 2px;
+    background: var(--color-primary);
+  }
+
+  h1 {
+    margin: 24px 0 0;
+    font-size: clamp(48px, 8vw, 112px);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1.05;
+  }
+
+  .tagline {
+    margin: 24px 0;
+    color: var(--color-primary);
+    font-size: clamp(22px, 3vw, 40px);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+
+  .description {
+    color: var(--color-muted);
+    font-size: 15px;
+    line-height: 2;
+  }
+
+  .tool-category {
+    padding-block: 80px;
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  h2 {
+    margin: 24px 0 12px;
+    font-size: clamp(30px, 4vw, 48px);
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+
+  .category-description {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 14px;
+  }
+
+  .tool-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 40px;
+  }
+
+  .tool-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 280px;
+    padding: 28px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    transition:
+      background 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.25s ease;
+  }
+
+  .tool-card.available:hover {
+    background: #22251c;
+    border-color: var(--color-primary);
+    transform: translateY(-4px);
+  }
+
+  .tool-card.available:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 4px;
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--color-primary);
+  }
+
+  .card-top svg {
+    flex-shrink: 0;
+  }
+
+  .tool-status {
+    color: var(--color-muted);
+    font-size: 9px;
+    letter-spacing: 0.08em;
+    text-align: right;
+  }
+
+  .available .tool-status {
+    color: var(--color-primary);
+  }
+
+  .card-content {
+    margin-top: 32px;
+  }
+
+  h3 {
+    margin: 0 0 12px;
+    font-size: 21px;
+    line-height: 1.3;
+    letter-spacing: -0.03em;
+  }
+
+  .card-content p {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .card-footer {
+    margin-top: auto;
+    padding-top: 24px;
+    text-align: right;
+    color: var(--color-primary);
+    font-size: 13px;
+  }
+
+  .coming-soon {
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
+  .tools-footer {
+    padding-block: 40px;
+  }
+
+  .tools-footer .container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 24px;
+  }
+
+  .tools-footer a {
+    color: var(--color-primary);
+    font-size: 14px;
+  }
+
+  .tools-footer span {
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+  }
+
+  @media (max-width: 1100px) {
+    .tool-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 768px) {
+    .tools-hero {
+      padding-block: 32px 64px;
+    }
+
+    .breadcrumb {
+      margin-bottom: 56px;
+    }
+
+    .tool-category {
+      padding-block: 56px;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .tool-grid {
+      grid-template-columns: 1fr;
+      margin-top: 32px;
+    }
+
+    .tool-card {
+      min-height: 220px;
+      padding: 24px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tool-card {
+      transition: none;
+    }
+
+    .tool-card.available:hover {
+      transform: none;
+    }
+  }
+</style>

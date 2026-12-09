@@ -1,0 +1,156 @@
+
+---
+const navigation = [
+  { label: "Engineering", href: "/engineering/" },
+  { label: "Technology", href: "/technology/" },
+  { label: "Products", href: "/products/" },
+  { label: "About", href: "/about/" },
+];
+---
+
+<header class="header">
+  <div class="container header-inner">
+
+    <a href="/" class="logo" aria-label="elvext Home">
+      elvext
+    </a>
+
+    <nav class="navigation" aria-label="Main navigation">
+      {navigation.map((item) => (
+        <a href={item.href}>{item.label}</a>
+      ))}
+
+      <a href="/contact/" class="contact">
+        Contact
+      </a>
+    </nav>
+
+    <button
+      class="menu-toggle"
+      type="button"
+      aria-label="メニューを開く"
+      aria-expanded="false"
+    >
+      <span></span>
+      <span></span>
+    </button>
+
+  </div>
+</header>
+
+<style>
+  .header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--color-background);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  .header-inner {
+    min-height: var(--header-height);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .logo {
+    color: var(--color-primary);
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.06em;
+    line-height: 1;
+  }
+
+  .navigation {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+  }
+
+  .navigation a {
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+  }
+
+  .navigation a:hover {
+    color: var(--color-primary);
+  }
+
+  .contact {
+    color: var(--color-primary);
+    border: 1px solid var(--color-primary);
+    padding: 10px 22px;
+    transition: background 0.2s ease,
+                color 0.2s ease;
+  }
+
+  .navigation .contact:hover {
+    background: var(--color-primary);
+    color: var(--color-background);
+  }
+
+  .menu-toggle {
+    display: none;
+    background: none;
+    border: none;
+    padding: 10px;
+    cursor: pointer;
+  }
+
+  .menu-toggle span {
+    display: block;
+    width: 26px;
+    height: 2px;
+    margin: 6px 0;
+    background: var(--color-primary);
+  }
+
+  @media (max-width: 768px) {
+    .logo {
+      font-size: 30px;
+    }
+
+    .menu-toggle {
+      display: block;
+    }
+
+    .navigation {
+      display: none;
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      padding: 24px;
+      background: var(--color-background);
+      border-bottom: 1px solid var(--color-border);
+      flex-direction: column;
+      align-items: stretch;
+      gap: 24px;
+    }
+
+    .navigation.is-open {
+      display: flex;
+    }
+
+    .contact {
+      text-align: center;
+    }
+  }
+</style>
+
+<script>
+  const button = document.querySelector(".menu-toggle");
+  const navigation = document.querySelector(".navigation");
+
+  button?.addEventListener("click", () => {
+    const isOpen = navigation?.classList.toggle("is-open") ?? false;
+
+    button.setAttribute("aria-expanded", String(isOpen));
+    button.setAttribute(
+      "aria-label",
+      isOpen ? "メニューを閉じる" : "メニューを開く"
+    );
+  });
+</script>

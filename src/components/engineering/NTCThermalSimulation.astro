@@ -1,0 +1,768 @@
+
+<section class="thermal-panel">
+  <div class="panel-heading">
+    <span>07</span>
+    <h2>Electrothermal Analysis</h2>
+  </div>
+
+  <p class="description">
+    Analyze the interaction between inrush current,
+    NTC self-heating, and temperature-dependent resistance.
+  </p>
+
+  <div class="settings-grid">
+    <label>
+      Ambient Temperature [°C]
+      <input id="thermal-ambient" type="number"
+        value="25" min="-40" max="125" step="1" />
+    </label>
+
+    <label>
+      Thermal Resistance [K/W]
+      <input id="thermal-rth" type="number"
+        value="40" min="0.01" step="any" />
+    </label>
+
+    <label>
+      Thermal Capacitance [J/K]
+      <input id="thermal-cth" type="number"
+        value="0.8" min="0.01" step="any" />
+    </label>
+
+    <label>
+      Thermal Time Constant [s]
+      <output id="thermal-tau">—</output>
+    </label>
+  </div>
+
+  <div class="chart-container">
+    <h3>Temperature & Resistance</h3>
+    <svg id="thermal-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="NTC temperature and resistance">
+    </svg>
+
+    <div class="legend">
+      <span class="temperature">━ NTC Temperature</span>
+      <span class="resistance">━ NTC Resistance</span>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h3>Inrush Current Comparison</h3>
+    <svg id="thermal-current-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="Fixed resistance and electrothermal current comparison">
+    </svg>
+
+    <div class="legend">
+      <span class="resistance">━ Electrothermal</span>
+      <span class="reference">┄ Fixed Resistance</span>
+    </div>
+  </div>
+
+  <div id="thermal-status" class="status"
+    role="status">Calculating...</div>
+
+  <div class="result-grid">
+    <div class="result-card">
+      <p>Peak NTC Temperature</p>
+      <strong id="thermal-peak-temp">—</strong>
+      <span>°C</span>
+    </div>
+
+    <div class="result-card">
+      <p>Final NTC Temperature</p>
+      <strong id="thermal-final-temp">—</strong>
+      <span>°C</span>
+    </div>
+
+    <div class="result-card">
+      <p>Minimum NTC Resistance</p>
+      <strong id="thermal-min-r">—</strong>
+      <span>Ω</span>
+    </div>
+
+    <div class="result-card">
+      <p>Final NTC Resistance</p>
+      <strong id="thermal-final-r">—</strong>
+      <span>Ω</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak Inrush Current</p>
+      <strong id="thermal-peak-current">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak Current Change</p>
+      <strong id="thermal-current-change">—</strong>
+      <span>%</span>
+    </div>
+
+    <div class="result-card">
+      <p>NTC Absorbed Energy</p>
+      <strong id="thermal-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>Final Temperature Change</p>
+      <strong id="thermal-rise">—</strong>
+      <span>K</span>
+    </div>
+  </div>
+
+  <div class="notice">
+    <h3>Model Limitations</h3>
+    <p>
+      This simulation uses a lumped thermal model with
+      constant thermal resistance and thermal capacitance.
+      All default thermal parameters are illustrative
+      and do not represent a specific component.
+      Local hot spots, temperature-dependent thermal
+      properties, and component failure are not modeled.
+      AC settings are inherited from AC Inrush Simulation.
+      Results must be verified against component data
+      and experimental measurements.
+    </p>
+  </div>
+</section>
+
+<script>
+  import {
+    calculateNTCThermal,
+    type NTCThermalParameters
+  } from "../../lib/engineering/ntc-thermal";
+
+  import {
+    calculateNTCAC
+  } from "../../lib/engineering/ntc-ac";
+
+  const form =
+    document.querySelector<HTMLFormElement>("#ntc-form");
+
+  const status =
+    document.getElementById("thermal-status")!;
+
+  const thermalChart =
+    document.querySelector<SVGSVGElement>(
+      "#thermal-chart"
+    )!;
+
+  const currentChart =
+    document.querySelector<SVGSVGElement>(
+      "#thermal-current-chart"
+    )!;
+
+  function read(id: string): number {
+    const element = document.getElementById(id) as
+      HTMLInputElement | HTMLSelectElement | null;
+
+    if (!element || element.value.trim() === "") {
+      throw new Error("Missing parameter.");
+    }
+
+    return Number(element.value);
+  }
+
+  function write(id: string, value: string) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  }
+
+  function format(value: number): string {
+    if (!Number.isFinite(value)) return "—";
+
+    if (value !== 0 &&
+      (Math.abs(value) < 0.01 ||
+       Math.abs(value) >= 100000)) {
+      return value.toExponential(2);
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function niceStep(value: number): number {
+    if (value <= 0) return 1;
+
+    const magnitude =
+      10 ** Math.floor(Math.log10(value));
+
+    const normalized = value / magnitude;
+
+    return magnitude * (
+      normalized <= 1 ? 1 :
+      normalized <= 2 ? 2 :
+      normalized <= 5 ? 5 : 10
+    );
+  }
+
+  function axisRange(values: number[]) {
+    const minimum = Math.min(...values);
+    const maximum = Math.max(...values);
+
+    const span = Math.max(
+      maximum - minimum,
+      Math.abs(maximum) * 0.05,
+      0.01
+    );
+
+    const step = niceStep(span / 5);
+
+    const min = Math.floor(minimum / step) * step;
+
+    const max = Math.max(
+      min + step,
+      Math.ceil(maximum / step) * step
+    );
+
+    return { min, max };
+  }
+
+  interface Series {
+    points: { time: number; value: number }[];
+    color: string;
+    dashed?: boolean;
+    axis: "left" | "right";
+  }
+
+  function drawChart(
+    chart: SVGSVGElement,
+    series: Series[],
+    duration: number,
+    leftLabel: string,
+    rightLabel?: string
+  ) {
+
+    const left = 75;
+    const right = 560;
+    const top = 30;
+    const bottom = 280;
+
+    const leftValues = series
+      .filter(s => s.axis === "left")
+      .flatMap(s => s.points.map(p => p.value));
+
+    const rightValues = series
+      .filter(s => s.axis === "right")
+      .flatMap(s => s.points.map(p => p.value));
+
+    const leftRange = axisRange(leftValues);
+
+    const rightRange = rightValues.length
+      ? axisRange(rightValues)
+      : leftRange;
+
+    const leftColor = series.find(
+      s => s.axis === "left"
+    )?.color ?? "#E5F500";
+
+    const rightColor = series.find(
+      s => s.axis === "right"
+    )?.color ?? "#A1A1AA";
+
+    const x = (t: number) =>
+      left + t / duration * (right - left);
+
+    const y = (
+      value: number,
+      range: { min: number; max: number }
+    ) =>
+      bottom -
+      (value - range.min) /
+      (range.max - range.min) *
+      (bottom - top);
+
+    let svg = "";
+
+    for (let i = 0; i <= 5; i++) {
+      const ratio = i / 5;
+
+      const py =
+        bottom - ratio * (bottom - top);
+
+      const lv =
+        leftRange.min +
+        ratio * (leftRange.max - leftRange.min);
+
+      const rv =
+        rightRange.min +
+        ratio * (rightRange.max - rightRange.min);
+
+      svg += `
+        <line x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"/>
+
+        <text x="${left - 10}" y="${py + 4}"
+          text-anchor="end"
+          fill="${leftColor}"
+          font-size="11">${format(lv)}</text>
+      `;
+
+      if (rightLabel) {
+        svg += `
+          <text x="${right + 10}" y="${py + 4}"
+            fill="${rightColor}"
+            font-size="11">${format(rv)}</text>
+        `;
+      }
+    }
+
+    for (let i = 0; i <= 8; i++) {
+      const time = duration * i / 8;
+      const px = x(time);
+
+      svg += `
+        <line x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"/>
+
+        <text x="${px}" y="${bottom + 22}"
+          text-anchor="middle"
+          fill="#A1A1AA"
+          font-size="11">
+          ${format(time * 1000)}
+        </text>
+      `;
+    }
+
+    svg += `
+      <path d="M${left} ${top}
+        V${bottom} H${right} V${top}"
+        stroke="#777980" fill="none"/>
+
+      <text x="${left}" y="15"
+        fill="${leftColor}"
+        font-size="12">${leftLabel}</text>
+
+      <text x="${(left + right) / 2}" y="330"
+        text-anchor="middle"
+        fill="#A1A1AA"
+        font-size="12">Time [ms]</text>
+    `;
+
+    if (rightLabel) {
+      svg += `
+        <text x="${right}" y="15"
+          text-anchor="end"
+          fill="${rightColor}"
+          font-size="12">${rightLabel}</text>
+      `;
+    }
+
+    for (const s of series) {
+      const range = s.axis === "left"
+        ? leftRange
+        : rightRange;
+
+      const path = s.points.map((p, i) =>
+        `${i === 0 ? "M" : "L"}
+        ${x(p.time)} ${y(p.value, range)}`
+      ).join(" ");
+
+      svg += `
+        <path d="${path}"
+          stroke="${s.color}"
+          stroke-width="${s.dashed ? 1.5 : 2.5}"
+          stroke-dasharray="${s.dashed ? "5 4" : "none"}"
+          fill="none"/>
+      `;
+    }
+
+    chart.innerHTML = svg;
+  }
+
+  function update() {
+    try {
+      if (!form?.checkValidity()) {
+        throw new Error("Invalid design parameters.");
+      }
+
+      const p: NTCThermalParameters = {
+        vac: read("vac"),
+        capacitance: read("capacitance"),
+        r25: read("r25"),
+        beta: read("beta"),
+        temperature: read("temperature"),
+        seriesResistance: read("seriesResistance"),
+        initialVoltage: read("initialVoltage"),
+        targetCurrent: read("targetCurrent"),
+
+        frequency: read("ac-frequency"),
+        phase: read("ac-phase"),
+        duration: read("ac-duration") / 1000,
+
+        ambientTemperature: read("thermal-ambient"),
+        thermalResistance: read("thermal-rth"),
+        thermalCapacitance: read("thermal-cth")
+      };
+
+      const result = calculateNTCThermal(p);
+
+      const reference = calculateNTCAC(p);
+
+      drawChart(
+        thermalChart,
+        [
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.temperature
+            })),
+            color: "#FF9A85",
+            axis: "left"
+          },
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.resistance
+            })),
+            color: "#E5F500",
+            axis: "right"
+          }
+        ],
+        p.duration,
+        "Temperature [°C]",
+        "Resistance [Ω]"
+      );
+
+      drawChart(
+        currentChart,
+        [
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.current
+            })).concat({
+              time: result.peakCurrentTime,
+              value: result.peakCurrent
+            }).sort((a, b) => a.time - b.time),
+
+            color: "#E5F500",
+            axis: "left"
+          },
+          {
+            points: reference.points.map(p => ({
+              time: p.time,
+              value: p.current
+            })).concat({
+              time: reference.peakCurrentTime,
+              value: reference.peakCurrent
+            }).sort((a, b) => a.time - b.time),
+
+            color: "#A1A1AA",
+            dashed: true,
+            axis: "left"
+          }
+        ],
+        p.duration,
+        "Current [A]"
+      );
+
+      const currentChange =
+        reference.peakCurrent > 0
+          ? (
+              result.peakCurrent /
+              reference.peakCurrent - 1
+            ) * 100
+          : NaN;
+
+      write("thermal-tau",
+        format(result.thermalTimeConstant));
+
+      write("thermal-peak-temp",
+        format(result.peakTemperature));
+
+      write("thermal-final-temp",
+        format(result.finalTemperature));
+
+      write("thermal-min-r",
+        format(result.minimumResistance));
+
+      write("thermal-final-r",
+        format(result.finalResistance));
+
+      write("thermal-peak-current",
+        format(result.peakCurrent));
+
+      write("thermal-current-change",
+        Number.isFinite(currentChange)
+          ? `${currentChange > 0 ? "+" : ""}${format(currentChange)}`
+          : "—");
+
+      write("thermal-energy",
+        format(result.ntcEnergy));
+
+      write("thermal-rise",
+        format(result.temperatureRise));
+
+      status.textContent = result.meetsTarget
+        ? "Simulated peak current is within the specified target."
+        : "Simulated peak current exceeds the specified target.";
+
+      status.className = result.meetsTarget
+        ? "status pass"
+        : "status fail";
+
+    } catch {
+      thermalChart.innerHTML = "";
+      currentChart.innerHTML = "";
+
+      status.textContent =
+        "Check the input parameters or simulation range.";
+
+      status.className = "status fail";
+
+      for (const id of [
+        "thermal-tau",
+        "thermal-peak-temp",
+        "thermal-final-temp",
+        "thermal-min-r",
+        "thermal-final-r",
+        "thermal-peak-current",
+        "thermal-current-change",
+        "thermal-energy",
+        "thermal-rise"
+      ]) {
+        write(id, "—");
+      }
+    }
+  }
+
+  let frame = 0;
+
+  function scheduleUpdate() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(update);
+  }
+
+  form?.addEventListener("input", scheduleUpdate);
+  form?.addEventListener("reset", scheduleUpdate);
+
+  for (const id of [
+    "thermal-ambient",
+    "thermal-rth",
+    "thermal-cth",
+    "ac-frequency",
+    "ac-phase",
+    "ac-duration"
+  ]) {
+    document.getElementById(id)
+      ?.addEventListener("input", scheduleUpdate);
+
+    document.getElementById(id)
+      ?.addEventListener("change", scheduleUpdate);
+  }
+
+  update();
+</script>
+
+<style>
+  .thermal-panel {
+    --accent: #E5F500;
+    --muted: #A1A1AA;
+    --border: #303238;
+
+    min-width: 0;
+    padding: 24px;
+    background: #17181C;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .panel-heading span {
+    color: var(--accent);
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 24px;
+  }
+
+  .settings-grid,
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .settings-grid {
+    margin-bottom: 24px;
+  }
+
+  label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  input,
+  output {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 10px;
+    padding: 12px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #F4F4F5;
+    font-family: inherit;
+    font-size: 14px;
+    color-scheme: dark;
+  }
+
+  input:focus {
+    outline: 1px solid var(--accent);
+  }
+
+  output {
+    color: var(--accent);
+  }
+
+  .chart-container {
+    background: #101114;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .chart-container h3 {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0 0 20px;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 12px 0;
+    font-size: 12px;
+  }
+
+  .temperature {
+    color: #FF9A85;
+  }
+
+  .resistance {
+    color: var(--accent);
+  }
+
+  .reference {
+    color: var(--muted);
+  }
+
+  .status {
+    padding: 12px 16px;
+    margin: 20px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .status.pass {
+    color: var(--accent);
+    background: #202316;
+    border-color: #596020;
+  }
+
+  .status.fail {
+    color: #FF9A85;
+    background: #291C1A;
+    border-color: #673D35;
+  }
+
+  .result-card {
+    padding: 20px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .result-card p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 14px;
+  }
+
+  .result-card strong {
+    color: var(--accent);
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-card span {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .notice {
+    margin-top: 24px;
+    padding: 16px;
+    background: #101114;
+    border-left: 2px solid var(--accent);
+  }
+
+  .notice h3 {
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+
+  .notice p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  @media (max-width: 480px) {
+    .thermal-panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .settings-grid,
+    .result-grid {
+      gap: 8px;
+    }
+  }
+</style>

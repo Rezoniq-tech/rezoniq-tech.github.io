@@ -1,0 +1,628 @@
+
+<section class="transient-panel">
+
+  <div class="panel-heading">
+    <span class="section-number">05</span>
+    <h2>Transient Analysis</h2>
+  </div>
+
+  <p class="description">
+    Inrush current and capacitor charging voltage
+    under a fixed-resistance DC step approximation.
+  </p>
+
+  <div class="chart-container">
+    <svg
+      id="ntc-transient-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="Inrush current and capacitor charging voltage"
+    ></svg>
+  </div>
+
+  <div class="legend">
+    <span class="current-legend">Inrush Current</span>
+    <span class="voltage-legend">Capacitor Voltage</span>
+  </div>
+
+  <div class="result-grid">
+
+    <div class="result-card">
+      <p>NTC Absorbed Energy</p>
+      <strong id="transient-ntc-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>Series Resistance Energy</p>
+      <strong id="transient-series-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>90% Voltage Rise Time</p>
+      <strong id="transient-time90">—</strong>
+      <span>ms</span>
+    </div>
+
+    <div class="result-card">
+      <p>99% Voltage Rise Time</p>
+      <strong id="transient-time99">—</strong>
+      <span>ms</span>
+    </div>
+
+  </div>
+
+  <div class="energy-section">
+
+    <h3>Energy Dissipation Distribution</h3>
+
+    <div class="energy-bar">
+      <div id="ntc-energy-bar"></div>
+      <div id="series-energy-bar"></div>
+    </div>
+
+    <div class="energy-labels">
+      <span id="ntc-energy-label">NTC: —</span>
+      <span id="series-energy-label">Rs: —</span>
+    </div>
+
+  </div>
+
+  <p class="notice">
+    Simulation duration: 6τ.
+    NTC resistance is assumed constant.
+    Self-heating and dynamic AC charging are not modeled.
+    Calculated energy is not a component energy rating.
+  </p>
+
+</section>
+
+<script>
+  import {
+    calculateNTC,
+    calculateNTCTransient,
+    type NTCParameters
+  } from "../../lib/engineering/ntc";
+
+  const form =
+    document.querySelector<HTMLFormElement>("#ntc-form");
+
+  const chart =
+    document.querySelector<SVGSVGElement>(
+      "#ntc-transient-chart"
+    );
+
+  function read(id: string): number {
+    return (
+      document.getElementById(id) as HTMLInputElement
+    ).valueAsNumber;
+  }
+
+  function write(id: string, value: string) {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = value;
+    }
+  }
+
+  function format(value: number): string {
+    if (value === 0) return "0.00";
+
+    if (
+      Math.abs(value) >= 100000 ||
+      Math.abs(value) < 0.01
+    ) {
+      return value.toExponential(2);
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function setEnergyBar(ntc: number, series: number) {
+    const ntcBar =
+      document.getElementById("ntc-energy-bar");
+
+    const seriesBar =
+      document.getElementById("series-energy-bar");
+
+    if (ntcBar) {
+      ntcBar.style.width = `${ntc}%`;
+    }
+
+    if (seriesBar) {
+      seriesBar.style.width = `${series}%`;
+    }
+  }
+
+  function niceMax(value: number): number {
+    if (value <= 0) return 1;
+
+    const magnitude =
+      10 ** Math.floor(Math.log10(value));
+
+    const normalized = value / magnitude;
+
+    const scale =
+      normalized <= 1 ? 1 :
+      normalized <= 2 ? 2 :
+      normalized <= 5 ? 5 : 10;
+
+    return scale * magnitude;
+  }
+
+  function drawChart(p: NTCParameters) {
+
+    if (!chart) return;
+
+    const result = calculateNTC(p);
+    const points = calculateNTCTransient(p);
+
+    const left = 65;
+    const right = 570;
+    const top = 30;
+    const bottom = 280;
+
+    const endTime =
+      points[points.length - 1].time;
+
+    const maxCurrent =
+      niceMax(result.inrushCurrent);
+
+    const maxVoltage = niceMax(
+      Math.max(
+        result.peakVoltage,
+        p.initialVoltage
+      )
+    );
+
+    if (
+      !Number.isFinite(maxCurrent) ||
+      !Number.isFinite(maxVoltage) ||
+      !Number.isFinite(endTime) ||
+      endTime <= 0
+    ) {
+      throw new Error("Invalid chart range.");
+    }
+
+    const x = (t: number) =>
+      left + t / endTime * (right - left);
+
+    const yCurrent = (i: number) =>
+      bottom - i / maxCurrent * (bottom - top);
+
+    const yVoltage = (v: number) =>
+      bottom - v / maxVoltage * (bottom - top);
+
+    let svg = "";
+
+    // Horizontal grid and dual vertical axes
+    for (let i = 0; i <= 5; i++) {
+
+      const ratio = i / 5;
+
+      const py =
+        bottom - ratio * (bottom - top);
+
+      svg += `
+        <line
+          x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"
+        />
+
+        <text
+          x="${left - 10}" y="${py + 4}"
+          text-anchor="end"
+          fill="#E5F500"
+          font-size="11"
+        >${format(maxCurrent * ratio)}</text>
+
+        <text
+          x="${right + 10}" y="${py + 4}"
+          text-anchor="start"
+          fill="#72B8F5"
+          font-size="11"
+        >${format(maxVoltage * ratio)}</text>
+      `;
+    }
+
+    // Time axis
+    for (let i = 0; i <= 6; i++) {
+
+      const time = endTime * i / 6;
+      const px = x(time);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"
+        />
+
+        <text
+          x="${px}" y="${bottom + 22}"
+          text-anchor="middle"
+          fill="#A1A1AA"
+          font-size="11"
+        >${format(time * 1000)}</text>
+      `;
+    }
+
+    // Axes
+    svg += `
+      <path
+        d="M${left} ${top}
+           V${bottom}
+           H${right}
+           V${top}"
+        stroke="#777980"
+        fill="none"
+      />
+
+      <text
+        x="${left}" y="15"
+        fill="#E5F500"
+        font-size="12"
+      >Current [A]</text>
+
+      <text
+        x="${right}" y="15"
+        fill="#72B8F5"
+        font-size="12"
+        text-anchor="end"
+      >Voltage [V]</text>
+
+      <text
+        x="${(left + right) / 2}" y="330"
+        fill="#A1A1AA"
+        font-size="12"
+        text-anchor="middle"
+      >Time [ms]</text>
+    `;
+
+    // Current waveform
+    const currentPath = points.map((point, i) =>
+      `${i === 0 ? "M" : "L"}
+       ${x(point.time)}
+       ${yCurrent(point.current)}`
+    ).join(" ");
+
+    // Capacitor voltage waveform
+    const voltagePath = points.map((point, i) =>
+      `${i === 0 ? "M" : "L"}
+       ${x(point.time)}
+       ${yVoltage(point.voltage)}`
+    ).join(" ");
+
+    svg += `
+      <path
+        d="${currentPath}"
+        stroke="#E5F500"
+        stroke-width="2.5"
+        fill="none"
+      />
+
+      <path
+        d="${voltagePath}"
+        stroke="#72B8F5"
+        stroke-width="2.5"
+        fill="none"
+      />
+    `;
+
+    // 90% voltage rise marker
+    if (result.chargeTime90 > 0) {
+
+      const px = x(result.chargeTime90);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#777980"
+          stroke-dasharray="5 5"
+        />
+
+        <text
+          x="${px + 6}" y="${top + 15}"
+          fill="#A1A1AA"
+          font-size="11"
+        >90%</text>
+      `;
+    }
+
+    chart.innerHTML = svg;
+  }
+
+  function update() {
+
+    try {
+
+      if (!form?.checkValidity()) {
+        throw new Error("Invalid input.");
+      }
+
+      const p: NTCParameters = {
+        vac: read("vac"),
+        capacitance: read("capacitance"),
+        r25: read("r25"),
+        beta: read("beta"),
+        temperature: read("temperature"),
+        seriesResistance: read("seriesResistance"),
+        initialVoltage: read("initialVoltage"),
+        targetCurrent: read("targetCurrent")
+      };
+
+      const result = calculateNTC(p);
+
+      drawChart(p);
+
+      write(
+        "transient-ntc-energy",
+        format(result.ntcEnergy)
+      );
+
+      write(
+        "transient-series-energy",
+        format(result.seriesEnergy)
+      );
+
+      write(
+        "transient-time90",
+        format(result.chargeTime90 * 1000)
+      );
+
+      write(
+        "transient-time99",
+        format(result.chargeTime99 * 1000)
+      );
+
+      const total = result.totalDissipatedEnergy;
+
+      if (total > 0) {
+
+        const ntcPercent =
+          result.ntcEnergy / total * 100;
+
+        const seriesPercent =
+          result.seriesEnergy / total * 100;
+
+        setEnergyBar(ntcPercent, seriesPercent);
+
+        write(
+          "ntc-energy-label",
+          `NTC: ${ntcPercent.toFixed(2)}%`
+        );
+
+        write(
+          "series-energy-label",
+          `Rs: ${seriesPercent.toFixed(2)}%`
+        );
+
+      } else {
+
+        setEnergyBar(0, 0);
+
+        write("ntc-energy-label", "NTC: —");
+        write("series-energy-label", "Rs: —");
+
+      }
+
+    } catch {
+
+      if (chart) chart.innerHTML = "";
+
+      for (const id of [
+        "transient-ntc-energy",
+        "transient-series-energy",
+        "transient-time90",
+        "transient-time99"
+      ]) {
+        write(id, "—");
+      }
+
+      setEnergyBar(0, 0);
+
+      write("ntc-energy-label", "NTC: —");
+      write("series-energy-label", "Rs: —");
+    }
+  }
+
+  form?.addEventListener("input", update);
+
+  form?.addEventListener("reset", () => {
+    requestAnimationFrame(update);
+  });
+
+  update();
+</script>
+
+<style>
+
+  .transient-panel {
+    --accent: #E5F500;
+    --muted: #A1A1AA;
+    --border: #303238;
+
+    min-width: 0;
+    padding: 24px;
+    background: #17181C;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-number {
+    color: var(--accent);
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  h2 {
+    font-size: 17px;
+    font-weight: 600;
+    margin: 0;
+  }
+
+  .description {
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--muted);
+    margin-bottom: 24px;
+  }
+
+  .chart-container {
+    padding: 12px;
+    background: #101114;
+    border-radius: 8px;
+  }
+
+  .chart-container svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 16px 0 24px;
+    font-size: 12px;
+  }
+
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend span::before {
+    content: "";
+    width: 18px;
+    height: 3px;
+    background: currentColor;
+  }
+
+  .current-legend {
+    color: #E5F500;
+  }
+
+  .voltage-legend {
+    color: #72B8F5;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .result-card {
+    padding: 20px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .result-card p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 14px;
+  }
+
+  .result-card strong {
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-card span {
+    margin-left: 6px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .energy-section {
+    margin-top: 28px;
+  }
+
+  .energy-section h3 {
+    font-size: 13px;
+    font-weight: 500;
+    margin-bottom: 14px;
+  }
+
+  .energy-bar {
+    display: flex;
+    height: 12px;
+    overflow: hidden;
+    background: #101114;
+    border-radius: 4px;
+  }
+
+  #ntc-energy-bar {
+    width: 0;
+    background: #E5F500;
+    transition: width 0.15s ease;
+  }
+
+  #series-energy-bar {
+    width: 0;
+    background: #777980;
+    transition: width 0.15s ease;
+  }
+
+  .energy-labels {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 10px;
+  }
+
+  #ntc-energy-label {
+    color: var(--accent);
+  }
+
+  .notice {
+    color: var(--muted);
+    font-size: 11px;
+    line-height: 1.8;
+    margin: 24px 0 0;
+    padding: 14px;
+    background: #101114;
+    border-left: 2px solid var(--accent);
+  }
+
+  @media (max-width: 480px) {
+
+    .transient-panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .result-grid {
+      gap: 8px;
+    }
+  }
+
+</style>

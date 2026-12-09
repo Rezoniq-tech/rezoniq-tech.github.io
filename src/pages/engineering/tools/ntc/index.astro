@@ -1,0 +1,850 @@
+
+---
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+import NTCTransient from "../../../../components/engineering/NTCTransient.astro";
+import NTCACSimulation from "../../../../components/engineering/NTCACSimulation.astro";
+import NTCThermalSimulation from "../../../../components/engineering/NTCThermalSimulation.astro";
+import NTCRestartSimulation from "../../../../components/engineering/NTCRestartSimulation.astro";
+import NTCPhaseSweep from "../../../../components/engineering/NTCPhaseSweep.astro";
+
+import AnalysisTabs from "../../../../components/engineering/AnalysisTabs.astro";
+
+const parameters = [
+  { id: "vac", label: "AC Input Voltage", unit: "Vac", value: 230, min: 1 },
+  { id: "capacitance", label: "Bulk Capacitance", unit: "µF", value: 330, min: 1 },
+  { id: "r25", label: "Resistance at 25°C", unit: "Ω", value: 10, min: 0.01 },
+  { id: "beta", label: "B Constant", unit: "K", value: 3500, min: 1 },
+  { id: "temperature", label: "Initial Temperature", unit: "°C", value: 25, min: -40, max: 125 },
+  { id: "seriesResistance", label: "Series Resistance", unit: "Ω", value: 0.5, min: 0 },
+  { id: "initialVoltage", label: "Initial Capacitor Voltage", unit: "V", value: 0, min: 0 },
+  { id: "targetCurrent", label: "Target Inrush Current", unit: "A", value: 40, min: 0.01 },
+];
+
+const results = [
+  { id: "inrushCurrent", label: "Initial Inrush Current", unit: "A" },
+  { id: "resistance", label: "Initial NTC Resistance", unit: "Ω" },
+  { id: "peakVoltage", label: "Peak Input Voltage", unit: "V" },
+  { id: "storedEnergy", label: "Stored Energy at Peak Voltage", unit: "J" },
+  { id: "requiredR25", label: "Minimum Required R25", unit: "Ω" },
+  { id: "timeConstant", label: "RC Time Constant", unit: "ms" },
+  { id: "initialNTCPower", label: "Initial NTC Power", unit: "W" },
+  { id: "chargingEnergy", label: "Added Capacitor Energy", unit: "J" },
+];
+---
+
+<BaseLayout>
+  <main class="tool-page">
+
+    <nav class="breadcrumb">
+      <a href="/engineering/">Engineering</a>
+      <span>/</span>
+      <a href="/engineering/tools/">Design Tools</a>
+      <span>/</span>
+      <span>NTC Thermistor</span>
+    </nav>
+
+    <header class="tool-header">
+      <p class="eyebrow">POWER ELECTRONICS / DESIGN TOOLS</p>
+      <h1>NTC Thermistor<span>.</span></h1>
+<p class="beta-label">PUBLIC BETA / v0.1</p>
+<p class="beta-note">Simulation models are under validation. Results are for preliminary design reference only.</p>
+      <p class="subtitle">Design for the first moment.</p>
+      <p class="description">
+        Estimate initial inrush current, analyze resistance-temperature
+        characteristics, and determine the required NTC resistance.
+      </p>
+    </header>
+
+    <div class="workspace">
+
+      <section class="panel settings">
+
+        <div class="panel-heading">
+          <span class="section-number">01</span>
+          <h2>Design Parameters</h2>
+        </div>
+
+        <div class="circuit">
+          <svg viewBox="0 0 340 160" role="img"
+            aria-label="Rectifier and NTC inrush limiting circuit">
+
+            <g fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="32" cy="80" r="18"/>
+              <path d="M20 80 Q26 65 32 80 T44 80"/>
+              <path d="M32 62 V25 H78"/>
+              <path d="M32 98 V135 H78"/>
+              <rect x="78" y="15" width="68" height="130" rx="3"/>
+              <path d="M146 25 H174"/>
+              <rect x="174" y="18" width="48" height="14"/>
+              <path d="M182 40 L212 9 H226"/>
+              <path d="M222 25 H292 V70"/>
+              <path d="M274 70 H310 M274 79 H310"/>
+              <path d="M292 79 V135 H146"/>
+            </g>
+
+            <g fill="currentColor" font-size="10" text-anchor="middle">
+              <text x="32" y="49" id="circuit-vac">230 Vac</text>
+              <text x="112" y="75">BRIDGE</text>
+              <text x="112" y="88">RECTIFIER</text>
+              <text x="198" y="55" class="accent">NTC</text>
+              <text x="198" y="69" id="circuit-resistance">10 Ω</text>
+              <text x="292" y="99" id="circuit-capacitance">330 µF</text>
+              <text x="292" y="12">DC BUS</text>
+            </g>
+
+          </svg>
+        </div>
+
+        <form id="ntc-form">
+
+          {parameters.map((p) => (
+            <div class="field">
+              <label for={p.id}>{p.label}</label>
+              <div class="input-wrap">
+                <input
+                  id={p.id}
+                  name={p.id}
+                  type="number"
+                  value={p.value}
+                  min={p.min}
+                  max={p.max}
+                  step="any"
+                  required
+                />
+                <span>{p.unit}</span>
+              </div>
+            </div>
+          ))}
+
+          <button type="reset" class="reset-button">
+            Reset Parameters
+          </button>
+
+        </form>
+      </section>
+
+      <div class="output">
+<AnalysisTabs tabs={[{"id":"overview","label":"Overview"},{"id":"dc","label":"DC Transient"},{"id":"ac","label":"AC Transient"},{"id":"thermal","label":"Electrothermal"},{"id":"restart","label":"Hot Restart"},{"id":"sweep","label":"Phase Sweep"}]} />
+<div class="analysis-content" id="panel-overview" role="tabpanel" aria-labelledby="tab-overview">
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <span class="section-number">02</span>
+            <h2>Calculation Results</h2>
+          </div>
+
+          <div id="status" class="status" role="status">
+            Calculating...
+          </div>
+
+          <div class="result-grid">
+            {results.map((r) => (
+              <div class="result-card">
+                <p>{r.label}</p>
+                <div class="result-value">
+                  <strong id={`result-${r.id}`}>—</strong>
+                  <span>{r.unit}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+
+        </section>
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <span class="section-number">03</span>
+            <h2>Resistance vs. Temperature</h2>
+          </div>
+
+          <div class="chart-container">
+            <svg
+              id="ntc-chart"
+              viewBox="0 0 640 340"
+              role="img"
+              aria-label="NTC resistance-temperature characteristic"
+            ></svg>
+          </div>
+
+          <p class="chart-note">
+            Constant-B approximation / −40°C to 125°C
+          </p>
+
+        </section>
+
+        <section class="panel">
+
+          <div class="panel-heading">
+            <span class="section-number">04</span>
+            <h2>Design Equations</h2>
+          </div>
+
+          <div class="equation">
+            <span>Peak input voltage</span>
+            <code>Vpk = √2 × Vac</code>
+          </div>
+
+          <div class="equation">
+            <span>NTC resistance</span>
+            <code>RT = R25 × exp[B × (1/T − 1/T25)]</code>
+          </div>
+
+          <div class="equation">
+            <span>Initial inrush current</span>
+            <code>I = max(0, Vpk − Vinit) / (RT + Rs)</code>
+          </div>
+
+          <div class="equation">
+            <span>Capacitor energy at peak voltage</span>
+            <code>E = ½ × C × Vpk²</code>
+          </div>
+
+          <div class="equation">
+            <span>Minimum initial NTC resistance</span>
+            <code>Rmin = max(0, ΔV / Itarget − Rs)</code>
+          </div>
+
+          <div class="equation">
+            <span>RC time constant</span>
+            <code>τ = (RT + Rs) × C</code>
+          </div>
+
+          <div class="notice">
+            <h3>Model Limitations</h3>
+            <p>
+              This tool assumes peak-voltage turn-on and constant initial
+              NTC resistance. Self-heating, diode voltage drops,
+              active loads, and dynamic AC charging are not modeled.
+              Capacitor energy is not the NTC energy rating.
+              All default values are illustrative.
+              Verify component ratings and operating conditions independently.
+            </p>
+          </div>
+
+        </section>
+        </div>
+<div class="analysis-content" id="panel-dc" role="tabpanel" aria-labelledby="tab-dc" hidden>
+<NTCTransient />
+</div>
+        <div class="analysis-content" id="panel-ac" role="tabpanel" aria-labelledby="tab-ac" hidden>
+<NTCACSimulation />
+</div>
+        <div class="analysis-content" id="panel-thermal" role="tabpanel" aria-labelledby="tab-thermal" hidden>
+<NTCThermalSimulation />
+</div>
+        <div class="analysis-content" id="panel-restart" role="tabpanel" aria-labelledby="tab-restart" hidden>
+<NTCRestartSimulation />
+</div>
+<div class="analysis-content" id="panel-sweep" role="tabpanel" aria-labelledby="tab-sweep" hidden>
+<NTCPhaseSweep />
+</div>
+      </div>
+    </div>
+
+  </main>
+</BaseLayout>
+
+<script>
+  import {
+    calculateNTC,
+    ntcResistance,
+    type NTCParameters
+  } from "../../../../lib/engineering/ntc";
+
+  const form = document.querySelector<HTMLFormElement>("#ntc-form")!;
+  const status = document.querySelector<HTMLElement>("#status")!;
+  const chart = document.querySelector<SVGSVGElement>("#ntc-chart")!;
+
+  function readValue(id: string): number {
+    const input = document.getElementById(id) as HTMLInputElement;
+    return input.valueAsNumber;
+  }
+
+  function write(id: string, value: string) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  }
+
+  function format(value: number): string {
+    if (value === 0) return "0.00";
+
+    if (Math.abs(value) >= 100000 || Math.abs(value) < 0.01) {
+      return value.toExponential(2);
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function drawChart(p: NTCParameters) {
+    const left = 75;
+    const right = 615;
+    const top = 20;
+    const bottom = 285;
+
+    const tMin = -40;
+    const tMax = 125;
+
+    const maxR = ntcResistance(p.r25, p.beta, tMin);
+    const minR = ntcResistance(p.r25, p.beta, tMax);
+
+    const logMin = Math.floor(Math.log10(minR));
+    const logMax = Math.max(
+      logMin + 1,
+      Math.ceil(Math.log10(maxR))
+    );
+
+    if (
+      !Number.isFinite(logMin) ||
+      !Number.isFinite(logMax) ||
+      logMax - logMin > 100
+    ) {
+      throw new Error("Resistance range is too large.");
+    }
+
+    const x = (t: number) =>
+      left + (t - tMin) / (tMax - tMin) * (right - left);
+
+    const y = (r: number) =>
+      bottom - (Math.log10(r) - logMin) /
+      (logMax - logMin) * (bottom - top);
+
+    let svg = "";
+
+    const logStep = Math.max(
+      1,
+      Math.ceil((logMax - logMin) / 8)
+    );
+
+    for (let n = logMin; n <= logMax; n += logStep) {
+      const resistance = 10 ** n;
+      const py = y(resistance);
+
+      svg += `
+        <line x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"/>
+        <text x="${left - 12}" y="${py + 4}"
+          text-anchor="end" fill="#a1a1aa"
+          font-size="11">${format(resistance)}</text>
+      `;
+    }
+
+    for (const t of [-40, 0, 25, 50, 75, 100, 125]) {
+      const px = x(t);
+
+      svg += `
+        <line x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"/>
+        <text x="${px}" y="${bottom + 20}"
+          text-anchor="middle" fill="#a1a1aa"
+          font-size="11">${t}</text>
+      `;
+    }
+
+    svg += `
+      <path d="M${left} ${top} V${bottom} H${right}"
+        fill="none" stroke="#777980"/>
+    `;
+
+    const points: string[] = [];
+
+    for (let t = tMin; t <= tMax; t++) {
+      const r = ntcResistance(p.r25, p.beta, t);
+
+      points.push(
+        `${t === tMin ? "M" : "L"}${x(t)} ${y(r)}`
+      );
+    }
+
+    svg += `
+      <path d="${points.join(" ")}"
+        fill="none" stroke="#E5F500"
+        stroke-width="2.5"/>
+    `;
+
+    const selectedR = ntcResistance(
+      p.r25, p.beta, p.temperature
+    );
+
+    const px = x(p.temperature);
+    const py = y(selectedR);
+
+    svg += `
+      <line x1="${px}" y1="${top}"
+        x2="${px}" y2="${bottom}"
+        stroke="#a1a1aa" stroke-dasharray="5 5"/>
+
+      <circle cx="${px}" cy="${py}" r="5"
+        fill="#E5F500" stroke="#101114"
+        stroke-width="2"/>
+
+      <text x="${(left + right) / 2}" y="330"
+        fill="#a1a1aa" font-size="12"
+        text-anchor="middle">Temperature [°C]</text>
+
+      <text x="16" y="150"
+        fill="#a1a1aa" font-size="12"
+        text-anchor="middle"
+        transform="rotate(-90 16 150)">Resistance [Ω] — Log Scale</text>
+    `;
+
+    chart.innerHTML = svg;
+  }
+
+  function update() {
+    try {
+      if (!form.checkValidity()) {
+        throw new Error("Check the input parameters.");
+      }
+
+      const p: NTCParameters = {
+        vac: readValue("vac"),
+        capacitance: readValue("capacitance"),
+        r25: readValue("r25"),
+        beta: readValue("beta"),
+        temperature: readValue("temperature"),
+        seriesResistance: readValue("seriesResistance"),
+        initialVoltage: readValue("initialVoltage"),
+        targetCurrent: readValue("targetCurrent")
+      };
+
+      const result = calculateNTC(p);
+
+      const values = {
+        ...result,
+        timeConstant: result.timeConstant * 1000
+      };
+
+      if (
+        !Object.values(values).every(
+          v => typeof v === "boolean" || Number.isFinite(v)
+        )
+      ) {
+        throw new Error("Calculation range exceeded.");
+      }
+
+      drawChart(p);
+
+      for (const [key, value] of Object.entries(values)) {
+        if (typeof value === "number") {
+          write(`result-${key}`, format(value));
+        }
+      }
+
+      write("circuit-vac", `${p.vac} Vac`);
+      write("circuit-resistance", `${format(result.resistance)} Ω`);
+      write("circuit-capacitance", `${p.capacitance} µF`);
+
+      status.textContent = result.meetsTarget
+        ? "Initial current is within the specified target."
+        : "Initial current exceeds the specified target.";
+
+      status.className = result.meetsTarget
+        ? "status pass"
+        : "status fail";
+
+    } catch {
+      status.textContent = "Please check the design parameters.";
+      status.className = "status fail";
+
+      document.querySelectorAll(".result-value strong")
+        .forEach(el => el.textContent = "—");
+
+      chart.innerHTML = "";
+
+      write("circuit-vac", "— Vac");
+      write("circuit-resistance", "— Ω");
+      write("circuit-capacitance", "— µF");
+    }
+  }
+
+  form.addEventListener("input", update);
+  form.addEventListener("submit", event => event.preventDefault());
+
+  form.addEventListener("reset", () => {
+    requestAnimationFrame(update);
+  });
+
+  update();
+</script>
+
+<style>
+  .tool-page {
+    --accent: #E5F500;
+    --panel: #17181C;
+    --border: #303238;
+    --muted: #A1A1AA;
+
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 120px 5% 100px;
+    color: #F4F4F5;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 48px;
+  }
+
+  .breadcrumb a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .breadcrumb a:hover {
+    color: var(--accent);
+  }
+
+  .tool-header {
+    margin-bottom: 48px;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    color: var(--accent);
+  }
+
+  h1 {
+    margin: 12px 0;
+    font-size: clamp(38px, 6vw, 76px);
+    letter-spacing: -0.045em;
+    line-height: 1.1;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  .subtitle {
+    font-size: 20px;
+    color: var(--accent);
+    margin: 12px 0;
+  }
+
+  .description {
+    color: var(--muted);
+    max-width: 680px;
+    font-size: 14px;
+    line-height: 1.8;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 24px;
+    min-width: 0;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+
+  .section-number {
+    font-size: 12px;
+    color: var(--accent);
+    font-family: monospace;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .circuit {
+    background: #101114;
+    color: #BFC0C6;
+    border-radius: 8px;
+    padding: 12px;
+    margin-bottom: 24px;
+  }
+
+  .circuit svg {
+    width: 100%;
+    display: block;
+  }
+
+  .accent {
+    fill: var(--accent);
+  }
+
+  .field {
+    margin-bottom: 18px;
+  }
+
+  .field label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 8px;
+  }
+
+  .input-wrap {
+    display: flex;
+    align-items: center;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .input-wrap:focus-within {
+    border-color: var(--accent);
+  }
+
+  .input-wrap input {
+    background: transparent;
+    border: none;
+    outline: none;
+    color: #F4F4F5;
+    padding: 12px;
+    font-size: 16px;
+    width: 100%;
+    min-width: 0;
+    font-family: inherit;
+    box-sizing: border-box;
+  }
+
+  .input-wrap span {
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .reset-button {
+    width: 100%;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--muted);
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .reset-button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .output {
+    display: grid;
+    gap: 24px;
+    min-width: 0;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .result-card {
+    padding: 20px;
+    border: 1px solid var(--border);
+    background: #101114;
+    border-radius: 8px;
+  }
+
+  .result-card p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 14px;
+  }
+
+  .result-value {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 8px;
+  }
+
+  .result-value strong {
+    font-size: clamp(20px, 2.5vw, 32px);
+    color: var(--accent);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-value span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .status {
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .status.pass {
+    color: var(--accent);
+    border-color: #596020;
+    background: #202316;
+  }
+
+  .status.fail {
+    color: #FF9A85;
+    border-color: #673D35;
+    background: #291C1A;
+  }
+
+  .chart-container {
+    background: #101114;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .chart-container svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .chart-note {
+    color: var(--muted);
+    font-size: 11px;
+    text-align: right;
+    margin-bottom: 0;
+  }
+
+  .equation {
+    display: grid;
+    gap: 10px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .equation span {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .equation code {
+    font-size: 14px;
+    color: #E4E4E7;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .notice {
+    margin-top: 24px;
+    padding: 16px;
+    border-left: 2px solid var(--accent);
+    background: #101114;
+  }
+
+  .notice h3 {
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+
+  .notice p {
+    font-size: 12px;
+    line-height: 1.8;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  @media (max-width: 900px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .tool-page {
+      padding: 100px 16px 60px;
+    }
+
+    .panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .result-grid {
+      gap: 8px;
+    }
+
+    .breadcrumb {
+      gap: 8px;
+    }
+  }
+
+  /* Analysis workspace */
+  .analysis-content {
+    display: grid;
+    gap: 20px;
+    min-width: 0;
+  }
+  .analysis-content[hidden] {
+    display: none;
+  }
+  .workspace {
+    grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+    gap: 20px;
+  }
+  .settings {
+    position: sticky;
+    top: 100px;
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #45464C transparent;
+  }
+  .settings .field {
+    margin-bottom: 12px;
+  }
+  .settings .input-wrap input {
+    padding: 10px;
+  }
+  .settings .circuit {
+    margin-bottom: 16px;
+  }
+  .output {
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .settings {
+      position: static;
+      max-height: none;
+      overflow: visible;
+    }
+  }
+
+.beta-label { display: inline-block; color: var(--accent); border: 1px solid #596020; border-radius: 4px; padding: 5px 10px; font-size: 11px; letter-spacing: 0.12em; }
+.beta-note { color: var(--muted); font-size: 12px; line-height: 1.6; }
+</style>

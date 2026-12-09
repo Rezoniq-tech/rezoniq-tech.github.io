@@ -1,0 +1,765 @@
+
+<section class="ac-panel">
+
+  <div class="panel-heading">
+    <span class="section-number">06</span>
+    <h2>AC Inrush Simulation</h2>
+  </div>
+
+  <p class="description">
+    Analyze capacitor charging and inrush current
+    under different AC turn-on conditions.
+  </p>
+
+  <div class="settings-grid">
+
+    <div class="field">
+      <label for="ac-frequency">Line Frequency</label>
+      <select id="ac-frequency">
+        <option value="50">50 Hz</option>
+        <option value="60">60 Hz</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="ac-duration">Simulation Duration</label>
+      <select id="ac-duration">
+        <option value="20">20 ms</option>
+        <option value="40" selected>40 ms</option>
+        <option value="100">100 ms</option>
+        <option value="200">200 ms</option>
+      </select>
+    </div>
+
+  </div>
+
+  <div class="phase-field">
+
+    <div class="phase-heading">
+      <label for="ac-phase">Turn-on Phase</label>
+      <strong id="ac-phase-value">0°</strong>
+    </div>
+
+    <input
+      id="ac-phase"
+      type="range"
+      min="0"
+      max="360"
+      step="1"
+      value="0"
+    />
+
+    <div class="phase-labels">
+      <span>0°</span>
+      <span>90°</span>
+      <span>180°</span>
+      <span>270°</span>
+      <span>360°</span>
+    </div>
+
+  </div>
+
+  <div class="chart-container">
+    <svg
+      id="ac-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="AC inrush current simulation"
+    ></svg>
+  </div>
+
+  <div class="legend">
+    <span class="current">Inrush Current</span>
+    <span class="voltage">Capacitor Voltage</span>
+    <span class="rectified">Rectified AC</span>
+  </div>
+
+  <div id="ac-status" class="status" role="status">
+    Calculating...
+  </div>
+
+  <div class="result-grid">
+
+    <div class="result-card">
+      <p>Peak Inrush Current</p>
+      <strong id="ac-peak-current">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Time of Peak Current</p>
+      <strong id="ac-peak-time">—</strong>
+      <span>ms</span>
+    </div>
+
+    <div class="result-card">
+      <p>NTC Absorbed Energy</p>
+      <strong id="ac-ntc-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>Final Capacitor Voltage</p>
+      <strong id="ac-final-voltage">—</strong>
+      <span>V</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak NTC Power</p>
+      <strong id="ac-peak-power">—</strong>
+      <span>W</span>
+    </div>
+
+    <div class="result-card">
+      <p>Series Resistance Energy</p>
+      <strong id="ac-series-energy">—</strong>
+      <span>J</span>
+    </div>
+
+  </div>
+
+  <div class="notice">
+    <h3>Model Limitations</h3>
+    <p>
+      Ideal full-wave rectification, constant NTC resistance,
+      and no output load are assumed.
+      Self-heating, diode voltage drops, and source
+      inductance are not modeled.
+      Energy values represent the selected simulation duration.
+      Current-limit compliance does not guarantee component safety.
+    </p>
+  </div>
+
+</section>
+
+<script>
+  import {
+    calculateNTCAC,
+    type NTCACParameters
+  } from "../../lib/engineering/ntc-ac";
+
+  const form =
+    document.querySelector<HTMLFormElement>("#ntc-form");
+
+  const frequency =
+    document.querySelector<HTMLSelectElement>("#ac-frequency")!;
+
+  const duration =
+    document.querySelector<HTMLSelectElement>("#ac-duration")!;
+
+  const phase =
+    document.querySelector<HTMLInputElement>("#ac-phase")!;
+
+  const chart =
+    document.querySelector<SVGSVGElement>("#ac-chart")!;
+
+  const status =
+    document.querySelector<HTMLElement>("#ac-status")!;
+
+  function read(id: string): number {
+    return (
+      document.getElementById(id) as HTMLInputElement
+    ).valueAsNumber;
+  }
+
+  function write(id: string, value: string) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = value;
+  }
+
+  function format(value: number): string {
+
+    if (value === 0) return "0.00";
+
+    if (
+      Math.abs(value) >= 100000 ||
+      Math.abs(value) < 0.01
+    ) {
+      return value.toExponential(2);
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function niceMax(value: number): number {
+
+    if (value <= 0) return 1;
+
+    const magnitude =
+      10 ** Math.floor(Math.log10(value));
+
+    const normalized = value / magnitude;
+
+    const scale =
+      normalized <= 1 ? 1 :
+      normalized <= 2 ? 2 :
+      normalized <= 5 ? 5 : 10;
+
+    return scale * magnitude;
+  }
+
+  function drawChart(
+    p: NTCACParameters,
+    result: ReturnType<typeof calculateNTCAC>
+  ) {
+
+    const left = 70;
+    const right = 560;
+    const top = 30;
+    const bottom = 280;
+
+    const maxCurrent =
+      niceMax(result.peakCurrent);
+
+    const maxVoltage = niceMax(
+      Math.max(
+        p.vac * Math.SQRT2,
+        p.initialVoltage,
+        result.finalCapacitorVoltage
+      )
+    );
+
+    if (
+      !Number.isFinite(maxCurrent) ||
+      !Number.isFinite(maxVoltage) ||
+      maxCurrent <= 0 ||
+      maxVoltage <= 0
+    ) {
+      throw new Error("Invalid chart range.");
+    }
+
+    const x = (t: number) =>
+      left + t / p.duration * (right - left);
+
+    const yCurrent = (i: number) =>
+      bottom - i / maxCurrent * (bottom - top);
+
+    const yVoltage = (v: number) =>
+      bottom - v / maxVoltage * (bottom - top);
+
+    let svg = "";
+
+    // Horizontal grid and vertical axes
+    for (let i = 0; i <= 5; i++) {
+
+      const ratio = i / 5;
+
+      const py =
+        bottom - ratio * (bottom - top);
+
+      svg += `
+        <line
+          x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"
+        />
+
+        <text
+          x="${left - 10}" y="${py + 4}"
+          text-anchor="end"
+          fill="#E5F500"
+          font-size="11"
+        >${format(maxCurrent * ratio)}</text>
+
+        <text
+          x="${right + 10}" y="${py + 4}"
+          fill="#72B8F5"
+          font-size="11"
+        >${format(maxVoltage * ratio)}</text>
+      `;
+    }
+
+    // Time axis
+    for (let i = 0; i <= 8; i++) {
+
+      const time = p.duration * i / 8;
+      const px = x(time);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"
+        />
+
+        <text
+          x="${px}" y="${bottom + 22}"
+          text-anchor="middle"
+          fill="#A1A1AA"
+          font-size="11"
+        >${format(time * 1000)}</text>
+      `;
+    }
+
+    svg += `
+      <path
+        d="M${left} ${top}
+           V${bottom}
+           H${right}
+           V${top}"
+        fill="none"
+        stroke="#777980"
+      />
+
+      <text
+        x="${left}" y="15"
+        fill="#E5F500"
+        font-size="12"
+      >Current [A]</text>
+
+      <text
+        x="${right}" y="15"
+        fill="#72B8F5"
+        font-size="12"
+        text-anchor="end"
+      >Voltage [V]</text>
+
+      <text
+        x="${(left + right) / 2}" y="330"
+        fill="#A1A1AA"
+        font-size="12"
+        text-anchor="middle"
+      >Time [ms]</text>
+    `;
+
+    // Rectified AC waveform
+    const rectifiedPath = result.points.map(
+      (point, i) =>
+        `${i === 0 ? "M" : "L"}
+         ${x(point.time)}
+         ${yVoltage(point.rectifiedVoltage)}`
+    ).join(" ");
+
+    // Capacitor voltage waveform
+    const voltagePath = result.points.map(
+      (point, i) =>
+        `${i === 0 ? "M" : "L"}
+         ${x(point.time)}
+         ${yVoltage(point.capacitorVoltage)}`
+    ).join(" ");
+
+    // Include exact peak sample in current waveform
+    const currentPoints = [
+      ...result.points,
+      {
+        time: result.peakCurrentTime,
+        current: result.peakCurrent
+      }
+    ].sort((a, b) => a.time - b.time);
+
+    const currentPath = currentPoints.map(
+      (point, i) =>
+        `${i === 0 ? "M" : "L"}
+         ${x(point.time)}
+         ${yCurrent(point.current)}`
+    ).join(" ");
+
+    svg += `
+      <path
+        d="${rectifiedPath}"
+        stroke="#777980"
+        stroke-width="1.5"
+        stroke-dasharray="5 4"
+        fill="none"
+      />
+
+      <path
+        d="${voltagePath}"
+        stroke="#72B8F5"
+        stroke-width="2.5"
+        fill="none"
+      />
+
+      <path
+        d="${currentPath}"
+        stroke="#E5F500"
+        stroke-width="2.5"
+        fill="none"
+      />
+    `;
+
+    // Peak current marker
+    if (result.peakCurrent > 0) {
+
+      const px = x(result.peakCurrentTime);
+      const py = yCurrent(result.peakCurrent);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#E5F500"
+          stroke-dasharray="4 5"
+          opacity="0.5"
+        />
+
+        <circle
+          cx="${px}" cy="${py}" r="5"
+          fill="#E5F500"
+          stroke="#101114"
+          stroke-width="2"
+        />
+      `;
+    }
+
+    chart.innerHTML = svg;
+  }
+
+  function update() {
+
+    write("ac-phase-value", `${phase.value}°`);
+
+    try {
+
+      if (!form?.checkValidity()) {
+        throw new Error("Invalid design parameters.");
+      }
+
+      const p: NTCACParameters = {
+        vac: read("vac"),
+        capacitance: read("capacitance"),
+        r25: read("r25"),
+        beta: read("beta"),
+        temperature: read("temperature"),
+        seriesResistance: read("seriesResistance"),
+        initialVoltage: read("initialVoltage"),
+        targetCurrent: read("targetCurrent"),
+        frequency: Number(frequency.value),
+        phase: Number(phase.value),
+        duration: Number(duration.value) / 1000
+      };
+
+      const result = calculateNTCAC(p);
+
+      drawChart(p, result);
+
+      write(
+        "ac-peak-current",
+        format(result.peakCurrent)
+      );
+
+      write(
+        "ac-peak-time",
+        result.peakCurrent > 0
+          ? format(result.peakCurrentTime * 1000)
+          : "—"
+      );
+
+      write(
+        "ac-ntc-energy",
+        format(result.ntcEnergy)
+      );
+
+      write(
+        "ac-final-voltage",
+        format(result.finalCapacitorVoltage)
+      );
+
+      write(
+        "ac-peak-power",
+        format(result.peakPower)
+      );
+
+      write(
+        "ac-series-energy",
+        format(result.seriesEnergy)
+      );
+
+      status.textContent = result.meetsTarget
+        ? "Simulated peak current is within the specified target."
+        : "Simulated peak current exceeds the specified target.";
+
+      status.className = result.meetsTarget
+        ? "status pass"
+        : "status fail";
+
+    } catch {
+
+      chart.innerHTML = "";
+
+      status.textContent =
+        "Check the input parameters or simulation range.";
+
+      status.className = "status fail";
+
+      for (const id of [
+        "ac-peak-current",
+        "ac-peak-time",
+        "ac-ntc-energy",
+        "ac-final-voltage",
+        "ac-peak-power",
+        "ac-series-energy"
+      ]) {
+        write(id, "—");
+      }
+    }
+  }
+
+  // Limit updates to one calculation per animation frame
+  let frame = 0;
+
+  function scheduleUpdate() {
+
+    cancelAnimationFrame(frame);
+
+    frame = requestAnimationFrame(update);
+  }
+
+  form?.addEventListener("input", scheduleUpdate);
+
+  form?.addEventListener("reset", scheduleUpdate);
+
+  frequency.addEventListener("change", scheduleUpdate);
+
+  duration.addEventListener("change", scheduleUpdate);
+
+  phase.addEventListener("input", scheduleUpdate);
+
+  update();
+</script>
+
+<style>
+
+  .ac-panel {
+    --accent: #E5F500;
+    --muted: #A1A1AA;
+    --border: #303238;
+
+    min-width: 0;
+    padding: 24px;
+    background: #17181C;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .section-number {
+    color: var(--accent);
+    font-size: 12px;
+    font-family: monospace;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 24px;
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 10px;
+  }
+
+  select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 12px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #F4F4F5;
+    font-family: inherit;
+    font-size: 14px;
+    color-scheme: dark;
+  }
+
+  select:focus {
+    outline: 1px solid var(--accent);
+  }
+
+  .phase-field {
+    margin: 28px 0;
+  }
+
+  .phase-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .phase-heading strong {
+    color: var(--accent);
+    font-size: 24px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    margin: 16px 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .phase-labels {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .chart-container {
+    background: #101114;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .chart-container svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 20px 0;
+    font-size: 12px;
+  }
+
+  .legend span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend span::before {
+    content: "";
+    width: 18px;
+    height: 3px;
+    background: currentColor;
+  }
+
+  .current {
+    color: #E5F500;
+  }
+
+  .voltage {
+    color: #72B8F5;
+  }
+
+  .rectified {
+    color: #A1A1AA;
+  }
+
+  .legend .rectified::before {
+    background: transparent;
+    height: 0;
+    border-top: 2px dashed currentColor;
+  }
+
+  .status {
+    padding: 12px 16px;
+    margin-bottom: 20px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .status.pass {
+    color: var(--accent);
+    border-color: #596020;
+    background: #202316;
+  }
+
+  .status.fail {
+    color: #FF9A85;
+    border-color: #673D35;
+    background: #291C1A;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .result-card {
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .result-card p {
+    margin: 0 0 14px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .result-card strong {
+    color: var(--accent);
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-card span {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .notice {
+    margin-top: 24px;
+    padding: 16px;
+    background: #101114;
+    border-left: 2px solid var(--accent);
+  }
+
+  .notice h3 {
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+
+  .notice p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.8;
+  }
+
+  @media (max-width: 480px) {
+
+    .ac-panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .result-grid {
+      gap: 8px;
+    }
+  }
+
+</style>

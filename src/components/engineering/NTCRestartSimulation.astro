@@ -1,0 +1,1005 @@
+
+<section class="restart-panel">
+  <div class="panel-heading">
+    <span>08</span>
+    <h2>Hot Restart Analysis</h2>
+  </div>
+
+  <p class="description">
+    Analyze NTC cooling, residual capacitor voltage,
+    and inrush current during power cycling.
+  </p>
+
+  <div class="settings-grid">
+    <label>
+      Shutdown Temperature [°C]
+      <input id="restart-temperature"
+        type="number" value="100"
+        min="-40" max="200" step="1" />
+    </label>
+
+    <label>
+      Shutdown Voltage [V]
+      <input id="restart-voltage"
+        type="number" value="325"
+        min="0" step="1" />
+    </label>
+
+    <label>
+      Discharge Resistance [kΩ]
+      <input id="restart-discharge"
+        type="number" value="100"
+        min="0.001" step="any" />
+    </label>
+
+    <label>
+      Discharge Time Constant [s]
+      <output id="restart-tau">—</output>
+    </label>
+  </div>
+
+  <div class="slider-container">
+    <div class="slider-heading">
+      <label for="restart-off-time">
+        Power-off Duration
+      </label>
+      <strong id="restart-off-label">15 s</strong>
+    </div>
+
+    <input id="restart-off-time"
+      type="range"
+      min="0" max="180"
+      value="15" step="0.1" />
+
+    <div class="slider-scale">
+      <span>0 s</span>
+      <span>45 s</span>
+      <span>90 s</span>
+      <span>135 s</span>
+      <span>180 s</span>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h3>NTC Cooling & Resistance Recovery</h3>
+
+    <svg id="restart-cooling-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="NTC cooling and resistance recovery">
+    </svg>
+
+    <div class="legend">
+      <span class="temperature">━ NTC Temperature</span>
+      <span class="accent">━ NTC Resistance</span>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h3>Residual Voltage & Initial Inrush Current</h3>
+
+    <svg id="restart-discharge-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="Residual voltage and initial inrush current">
+    </svg>
+
+    <div class="legend">
+      <span class="accent">━ Initial Inrush Current</span>
+      <span class="voltage">━ Residual Voltage</span>
+    </div>
+  </div>
+
+  <div class="chart-container">
+    <h3>Restart Transient</h3>
+
+    <svg id="restart-transient-chart"
+      viewBox="0 0 640 340"
+      role="img"
+      aria-label="Electrothermal restart transient">
+    </svg>
+
+    <div class="legend">
+      <span class="accent">━ Inrush Current</span>
+      <span class="voltage">━ Capacitor Voltage</span>
+    </div>
+  </div>
+
+  <div id="restart-status"
+    class="status" role="status">
+    Calculating...
+  </div>
+
+  <div class="result-grid">
+    <div class="result-card">
+      <p>Restart Temperature</p>
+      <strong id="restart-result-temp">—</strong>
+      <span>°C</span>
+    </div>
+
+    <div class="result-card">
+      <p>Restart Resistance</p>
+      <strong id="restart-result-r">—</strong>
+      <span>Ω</span>
+    </div>
+
+    <div class="result-card">
+      <p>Residual Capacitor Voltage</p>
+      <strong id="restart-result-v">—</strong>
+      <span>V</span>
+    </div>
+
+    <div class="result-card">
+      <p>Resistance Recovery</p>
+      <strong id="restart-result-recovery">—</strong>
+      <span>%</span>
+    </div>
+
+    <div class="result-card">
+      <p>Worst-phase Initial Current</p>
+      <strong id="restart-result-initial">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Simulated Peak Inrush Current</p>
+      <strong id="restart-result-peak">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Cold-start Peak Current</p>
+      <strong id="restart-result-cold">—</strong>
+      <span>A</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak Current Change</p>
+      <strong id="restart-result-change">—</strong>
+      <span>%</span>
+    </div>
+
+    <div class="result-card">
+      <p>NTC Absorbed Energy</p>
+      <strong id="restart-result-energy">—</strong>
+      <span>J</span>
+    </div>
+
+    <div class="result-card">
+      <p>Peak Restart Temperature</p>
+      <strong id="restart-result-peak-temp">—</strong>
+      <span>°C</span>
+    </div>
+  </div>
+
+  <div class="notice">
+    <h3>Model Limitations</h3>
+
+    <p>
+      Capacitor discharge is modeled using an equivalent
+      resistance. NTC cooling is calculated using a
+      lumped thermal RC model. Shutdown conditions and
+      default component parameters are illustrative.
+    </p>
+
+    <p>
+      Worst-phase initial current assumes restart at
+      the AC voltage peak. The restart transient uses
+      the selected AC phase and frequency from
+      AC Inrush Simulation.
+    </p>
+
+    <p>
+      Active loads, PFC operation, relay sequencing,
+      source inductance, and component failure are
+      not modeled. Current-limit compliance does not
+      guarantee component safety.
+    </p>
+  </div>
+</section>
+
+<script>
+  import {
+    calculateNTCRestart,
+    type NTCRestartParameters
+  } from "../../lib/engineering/ntc-restart";
+
+  const form =
+    document.querySelector<HTMLFormElement>("#ntc-form");
+
+  const status =
+    document.getElementById("restart-status")!;
+
+  const coolingChart =
+    document.querySelector<SVGSVGElement>(
+      "#restart-cooling-chart"
+    )!;
+
+  const dischargeChart =
+    document.querySelector<SVGSVGElement>(
+      "#restart-discharge-chart"
+    )!;
+
+  const transientChart =
+    document.querySelector<SVGSVGElement>(
+      "#restart-transient-chart"
+    )!;
+
+  const resultIds = [
+    "restart-tau",
+    "restart-result-temp",
+    "restart-result-r",
+    "restart-result-v",
+    "restart-result-recovery",
+    "restart-result-initial",
+    "restart-result-peak",
+    "restart-result-cold",
+    "restart-result-change",
+    "restart-result-energy",
+    "restart-result-peak-temp"
+  ];
+
+  function read(id: string): number {
+    const element = document.getElementById(id) as
+      HTMLInputElement | HTMLSelectElement | null;
+
+    if (
+      !element ||
+      element.value.trim() === "" ||
+      !element.checkValidity()
+    ) {
+      throw new Error(`Invalid parameter: ${id}`);
+    }
+
+    const value = Number(element.value);
+
+    if (!Number.isFinite(value)) {
+      throw new Error("Invalid number.");
+    }
+
+    return value;
+  }
+
+  function write(id: string, value: string) {
+    const element = document.getElementById(id);
+
+    if (element) {
+      element.textContent = value;
+    }
+  }
+
+  function format(value: number): string {
+    if (!Number.isFinite(value)) return "—";
+
+    if (
+      value !== 0 &&
+      (
+        Math.abs(value) < 0.01 ||
+        Math.abs(value) >= 100000
+      )
+    ) {
+      return value.toExponential(2);
+    }
+
+    return value.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
+  function niceStep(value: number): number {
+    if (value <= 0) return 1;
+
+    const magnitude =
+      10 ** Math.floor(Math.log10(value));
+
+    const normalized = value / magnitude;
+
+    return magnitude * (
+      normalized <= 1 ? 1 :
+      normalized <= 2 ? 2 :
+      normalized <= 5 ? 5 : 10
+    );
+  }
+
+  function axisRange(
+    values: number[],
+    includeZero = false
+  ) {
+    const minimum = Math.min(
+      ...values,
+      ...(includeZero ? [0] : [])
+    );
+
+    const maximum = Math.max(
+      ...values,
+      ...(includeZero ? [0] : [])
+    );
+
+    const span = Math.max(
+      maximum - minimum,
+      Math.abs(maximum) * 0.05,
+      0.01
+    );
+
+    const step = niceStep(span / 5);
+
+    const min =
+      Math.floor(minimum / step) * step;
+
+    const max = Math.max(
+      min + step,
+      Math.ceil(maximum / step) * step
+    );
+
+    return { min, max };
+  }
+
+  interface Series {
+    points: {
+      time: number;
+      value: number;
+    }[];
+
+    color: string;
+    axis: "left" | "right";
+  }
+
+  function drawChart(
+    chart: SVGSVGElement,
+    series: Series[],
+    duration: number,
+    leftLabel: string,
+    rightLabel: string,
+    timeUnit: "s" | "ms",
+    selectedTime?: number,
+    includeZero = false
+  ) {
+    const left = 75;
+    const right = 560;
+    const top = 30;
+    const bottom = 280;
+
+    const leftSeries =
+      series.find(s => s.axis === "left")!;
+
+    const rightSeries =
+      series.find(s => s.axis === "right")!;
+
+    const leftRange = axisRange(
+      leftSeries.points.map(p => p.value),
+      includeZero
+    );
+
+    const rightRange = axisRange(
+      rightSeries.points.map(p => p.value),
+      includeZero
+    );
+
+    const x = (time: number) =>
+      left + time / duration * (right - left);
+
+    const y = (
+      value: number,
+      range: { min: number; max: number }
+    ) =>
+      bottom -
+      (value - range.min) /
+      (range.max - range.min) *
+      (bottom - top);
+
+    let svg = "";
+
+    for (let i = 0; i <= 5; i++) {
+      const ratio = i / 5;
+
+      const py =
+        bottom - ratio * (bottom - top);
+
+      const lv =
+        leftRange.min +
+        ratio *
+        (leftRange.max - leftRange.min);
+
+      const rv =
+        rightRange.min +
+        ratio *
+        (rightRange.max - rightRange.min);
+
+      svg += `
+        <line
+          x1="${left}" y1="${py}"
+          x2="${right}" y2="${py}"
+          stroke="#303238"/>
+
+        <text
+          x="${left - 10}" y="${py + 4}"
+          text-anchor="end"
+          fill="${leftSeries.color}"
+          font-size="11">${format(lv)}</text>
+
+        <text
+          x="${right + 10}" y="${py + 4}"
+          fill="${rightSeries.color}"
+          font-size="11">${format(rv)}</text>
+      `;
+    }
+
+    for (let i = 0; i <= 8; i++) {
+      const time = duration * i / 8;
+      const px = x(time);
+
+      const displayTime =
+        timeUnit === "ms" ? time * 1000 : time;
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#303238"/>
+
+        <text
+          x="${px}" y="${bottom + 22}"
+          text-anchor="middle"
+          fill="#A1A1AA"
+          font-size="11">
+          ${format(displayTime)}
+        </text>
+      `;
+    }
+
+    svg += `
+      <path
+        d="M${left} ${top}
+        V${bottom} H${right} V${top}"
+        stroke="#777980"
+        fill="none"/>
+
+      <text
+        x="${left}" y="15"
+        fill="${leftSeries.color}"
+        font-size="12">${leftLabel}</text>
+
+      <text
+        x="${right}" y="15"
+        text-anchor="end"
+        fill="${rightSeries.color}"
+        font-size="12">${rightLabel}</text>
+
+      <text
+        x="${(left + right) / 2}" y="330"
+        text-anchor="middle"
+        fill="#A1A1AA"
+        font-size="12">
+        Time [${timeUnit}]
+      </text>
+    `;
+
+    for (const s of series) {
+      const range =
+        s.axis === "left"
+          ? leftRange
+          : rightRange;
+
+      const path = s.points.map((p, i) =>
+        `${i === 0 ? "M" : "L"}
+        ${x(p.time)} ${y(p.value, range)}`
+      ).join(" ");
+
+      svg += `
+        <path d="${path}"
+          stroke="${s.color}"
+          stroke-width="2.5"
+          fill="none"/>
+      `;
+    }
+
+    if (selectedTime !== undefined) {
+      const px = x(selectedTime);
+
+      svg += `
+        <line
+          x1="${px}" y1="${top}"
+          x2="${px}" y2="${bottom}"
+          stroke="#A1A1AA"
+          stroke-dasharray="4 4"/>
+      `;
+
+      for (const s of series) {
+        const point = s.points.find(
+          p => p.time === selectedTime
+        );
+
+        if (!point) continue;
+
+        const range =
+          s.axis === "left"
+            ? leftRange
+            : rightRange;
+
+        svg += `
+          <circle
+            cx="${px}"
+            cy="${y(point.value, range)}"
+            r="4"
+            fill="${s.color}"/>
+        `;
+      }
+    }
+
+    chart.innerHTML = svg;
+  }
+
+  function update() {
+    try {
+      if (!form?.checkValidity()) {
+        throw new Error("Invalid design parameters.");
+      }
+
+      const p: NTCRestartParameters = {
+        vac: read("vac"),
+        capacitance: read("capacitance"),
+        r25: read("r25"),
+        beta: read("beta"),
+        temperature: read("temperature"),
+        seriesResistance: read("seriesResistance"),
+        initialVoltage: read("initialVoltage"),
+        targetCurrent: read("targetCurrent"),
+
+        frequency: read("ac-frequency"),
+        phase: read("ac-phase"),
+        duration: read("ac-duration") / 1000,
+
+        ambientTemperature: read("thermal-ambient"),
+        thermalResistance: read("thermal-rth"),
+        thermalCapacitance: read("thermal-cth"),
+
+        shutdownTemperature:
+          read("restart-temperature"),
+
+        shutdownVoltage:
+          read("restart-voltage"),
+
+        dischargeResistance:
+          read("restart-discharge") * 1000,
+
+        offTime:
+          read("restart-off-time")
+      };
+
+      write(
+        "restart-off-label",
+        `${p.offTime.toFixed(1)} s`
+      );
+
+      const result = calculateNTCRestart(p);
+
+      drawChart(
+        coolingChart,
+        [
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.temperature
+            })),
+            color: "#FF9A85",
+            axis: "left"
+          },
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.resistance
+            })),
+            color: "#E5F500",
+            axis: "right"
+          }
+        ],
+        result.chartDuration,
+        "Temperature [°C]",
+        "Resistance [Ω]",
+        "s",
+        p.offTime
+      );
+
+      drawChart(
+        dischargeChart,
+        [
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.initialInrushCurrent
+            })),
+            color: "#E5F500",
+            axis: "left"
+          },
+          {
+            points: result.points.map(p => ({
+              time: p.time,
+              value: p.capacitorVoltage
+            })),
+            color: "#72B8F5",
+            axis: "right"
+          }
+        ],
+        result.chartDuration,
+        "Current [A]",
+        "Voltage [V]",
+        "s",
+        p.offTime,
+        true
+      );
+
+      drawChart(
+        transientChart,
+        [
+          {
+            points: result.restartPoints.map(p => ({
+              time: p.time,
+              value: p.current
+            })).concat({
+              time: result.peakCurrentTime,
+              value: result.peakCurrent
+            }).sort((a, b) => a.time - b.time),
+
+            color: "#E5F500",
+            axis: "left"
+          },
+          {
+            points: result.restartPoints.map(p => ({
+              time: p.time,
+              value: p.capacitorVoltage
+            })),
+            color: "#72B8F5",
+            axis: "right"
+          }
+        ],
+        p.duration,
+        "Current [A]",
+        "Voltage [V]",
+        "ms",
+        undefined,
+        true
+      );
+
+      write("restart-tau",
+        format(result.dischargeTimeConstant));
+
+      write("restart-result-temp",
+        format(result.restartTemperature));
+
+      write("restart-result-r",
+        format(result.restartResistance));
+
+      write("restart-result-v",
+        format(result.residualVoltage));
+
+      write("restart-result-recovery",
+        format(result.resistanceRecovery));
+
+      write("restart-result-initial",
+        format(result.worstPhaseInitialCurrent));
+
+      write("restart-result-peak",
+        format(result.peakCurrent));
+
+      write("restart-result-cold",
+        format(result.coldStartPeakCurrent));
+
+      write("restart-result-change",
+        result.peakCurrentChange === null
+          ? "—"
+          : `${
+              result.peakCurrentChange > 0 ? "+" : ""
+            }${format(result.peakCurrentChange)}`);
+
+      write("restart-result-energy",
+        format(result.ntcEnergy));
+
+      write("restart-result-peak-temp",
+        format(result.peakTemperature));
+
+      const initialMeetsTarget =
+        result.worstPhaseInitialCurrent <=
+        p.targetCurrent;
+
+      const pass =
+        result.meetsTarget && initialMeetsTarget;
+
+      status.textContent = pass
+        ? "Both calculated initial current and simulated peak current are within the specified target."
+        : "The calculated initial current or simulated peak current exceeds the specified target.";
+
+      status.className =
+        pass ? "status pass" : "status fail";
+        
+        } catch (error) {
+          console.error("NTC Restart Error:", error);
+          coolingChart.innerHTML = "";
+          dischargeChart.innerHTML = "";
+          transientChart.innerHTML = "";
+
+      status.textContent =
+        "Check the input parameters or simulation range.";
+
+      status.className = "status fail";
+
+      for (const id of resultIds) {
+        write(id, "—");
+      }
+    }
+  }
+
+  let frame = 0;
+
+  function scheduleUpdate() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(update);
+  }
+
+  form?.addEventListener("input", scheduleUpdate);
+  form?.addEventListener("reset", scheduleUpdate);
+
+  for (const id of [
+    "ac-frequency",
+    "ac-phase",
+    "ac-duration",
+    "thermal-ambient",
+    "thermal-rth",
+    "thermal-cth",
+    "restart-temperature",
+    "restart-voltage",
+    "restart-discharge",
+    "restart-off-time"
+  ]) {
+    document.getElementById(id)
+      ?.addEventListener("input", scheduleUpdate);
+
+    document.getElementById(id)
+      ?.addEventListener("change", scheduleUpdate);
+  }
+
+  update();
+</script>
+
+<style>
+  .restart-panel {
+    --accent: #E5F500;
+    --muted: #A1A1AA;
+    --border: #303238;
+
+    min-width: 0;
+    padding: 24px;
+    background: #17181C;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .panel-heading span {
+    color: var(--accent);
+    font-family: monospace;
+    font-size: 12px;
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .description {
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.8;
+    margin-bottom: 24px;
+  }
+
+  .settings-grid,
+  .result-grid {
+    display: grid;
+    grid-template-columns:
+      repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .settings-grid {
+    margin-bottom: 24px;
+  }
+
+  label {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  input[type="number"],
+  output {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 10px;
+    padding: 12px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: #F4F4F5;
+    font-family: inherit;
+    font-size: 14px;
+    color-scheme: dark;
+  }
+
+  input:focus {
+    outline: 1px solid var(--accent);
+  }
+
+  output {
+    color: var(--accent);
+  }
+
+  .slider-container {
+    padding: 20px;
+    margin-bottom: 24px;
+    background: #101114;
+    border-radius: 8px;
+  }
+
+  .slider-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+  }
+
+  .slider-heading strong {
+    color: var(--accent);
+    font-size: 24px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input[type="range"] {
+    display: block;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .slider-scale {
+    display: flex;
+    justify-content: space-between;
+    color: var(--muted);
+    font-size: 10px;
+    margin-top: 12px;
+  }
+
+  .chart-container {
+    background: #101114;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+
+  .chart-container h3 {
+    font-size: 13px;
+    font-weight: 500;
+    margin: 0 0 20px;
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding: 12px 0;
+    font-size: 12px;
+  }
+
+  .temperature {
+    color: #FF9A85;
+  }
+
+  .accent {
+    color: var(--accent);
+  }
+
+  .voltage {
+    color: #72B8F5;
+  }
+
+  .status {
+    padding: 12px 16px;
+    margin: 20px 0;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .status.pass {
+    color: var(--accent);
+    background: #202316;
+    border-color: #596020;
+  }
+
+  .status.fail {
+    color: #FF9A85;
+    background: #291C1A;
+    border-color: #673D35;
+  }
+
+  .result-card {
+    padding: 20px;
+    background: #101114;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .result-card p {
+    color: var(--muted);
+    font-size: 12px;
+    margin: 0 0 14px;
+  }
+
+  .result-card strong {
+    color: var(--accent);
+    font-size: clamp(20px, 2.5vw, 32px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .result-card span {
+    color: var(--muted);
+    font-size: 12px;
+    margin-left: 6px;
+  }
+
+  .notice {
+    margin-top: 24px;
+    padding: 16px;
+    background: #101114;
+    border-left: 2px solid var(--accent);
+  }
+
+  .notice h3 {
+    font-size: 13px;
+    margin: 0 0 10px;
+  }
+
+  .notice p {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .notice p:last-child {
+    margin-bottom: 0;
+  }
+
+  @media (max-width: 480px) {
+    .restart-panel {
+      padding: 16px;
+    }
+
+    .result-card {
+      padding: 12px;
+    }
+
+    .settings-grid,
+    .result-grid {
+      gap: 8px;
+    }
+  }
+</style>
