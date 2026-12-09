@@ -1,5 +1,10 @@
-
 ---
+interface Props {
+  standalone?: boolean;
+}
+
+const { standalone = false } = Astro.props;
+
 const sections = [
   {
     number: "01",
@@ -32,19 +37,27 @@ const sections = [
 ];
 ---
 
-<section class="engineering" id="engineering">
+<section
+  class:list={["engineering", { standalone }]}
+  id="engineering"
+  aria-label="Engineering"
+>
   <div class="container">
 
-    <div class="section-label">
-      <span class="label-line"></span>
-      01 / ENGINEERING
-    </div>
+    {!standalone && (
+      <>
+        <div class="section-label">
+          <span class="label-line"></span>
+          01 / ENGINEERING
+        </div>
 
-    <h2>Engineering starts here.</h2>
+        <h2>Engineering starts here.</h2>
 
-    <p class="section-description">
-      設計する。学ぶ。試す。創造する。
-    </p>
+        <p class="section-description">
+          設計する。学ぶ。試す。創造する。
+        </p>
+      </>
+    )}
 
     <div class="engineering-grid">
 
@@ -72,7 +85,11 @@ const sections = [
           </div>
 
           <div class="card-content">
-            <h3>{item.title}</h3>
+            {standalone ? (
+              <h2 class="card-title">{item.title}</h2>
+            ) : (
+              <h3 class="card-title">{item.title}</h3>
+            )}
             <p>{item.description}</p>
           </div>
 
@@ -85,11 +102,13 @@ const sections = [
 
     </div>
 
-    <div class="section-footer">
-      <a href="/engineering/">
-        Explore Engineering →
-      </a>
-    </div>
+    {!standalone && (
+      <div class="section-footer">
+        <a href="/engineering/">
+          Explore Engineering →
+        </a>
+      </div>
+    )}
 
   </div>
 </section>
@@ -156,6 +175,11 @@ const sections = [
     transform: translateY(-4px);
   }
 
+  .engineering-card:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 4px;
+  }
+
   .card-top {
     display: flex;
     align-items: center;
@@ -173,10 +197,11 @@ const sections = [
     margin-top: 36px;
   }
 
-  h3 {
+  .card-title {
     margin: 0 0 12px;
     font-size: 22px;
     letter-spacing: -0.03em;
+    line-height: 1.3;
   }
 
   .card-content p {
@@ -203,6 +228,15 @@ const sections = [
     font-size: 14px;
   }
 
+  .engineering.standalone {
+    padding-top: 64px;
+    border-top: none;
+  }
+
+  .standalone .engineering-grid {
+    margin-top: 0;
+  }
+
   @media (max-width: 1100px) {
     .engineering-grid {
       grid-template-columns: repeat(2, 1fr);
@@ -218,6 +252,10 @@ const sections = [
     .engineering-card {
       min-height: 220px;
       padding: 24px;
+    }
+
+    .engineering.standalone {
+      padding-top: 32px;
     }
   }
 

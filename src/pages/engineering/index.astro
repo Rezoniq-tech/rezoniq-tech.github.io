@@ -1,0 +1,73 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+import EngineeringSection from "../../components/EngineeringSection.astro";
+---
+
+<BaseLayout>
+  <main>
+    <section class="engineering-hero">
+      <div class="container">
+        <span class="eyebrow">
+          01 / ENGINEERING
+        </span>
+
+        <h1>Engineering.</h1>
+
+        <h2>From theory to creation.</h2>
+
+        <p class="description">
+          理論から設計へ。設計から創造へ。<br />
+          エンジニアのものづくりを支える技術プラットフォーム。
+        </p>
+      </div>
+    </section>
+
+    <EngineeringSection />
+  </main>
+</BaseLayout>
+
+<style>
+  .engineering-hero {
+    padding: 120px 24px 100px;
+    border-bottom: 1px solid #26272b;
+  }
+
+  .container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .eyebrow {
+    color: var(--color-primary);
+    font-size: 12px;
+    letter-spacing: 0.18em;
+  }
+
+  h1 {
+    margin: 24px 0 0;
+    font-size: clamp(56px, 8vw, 112px);
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1.05;
+  }
+
+  h2 {
+    margin: 24px 0;
+    color: var(--color-primary);
+    font-size: clamp(22px, 3vw, 40px);
+    font-weight: 500;
+    letter-spacing: -0.03em;
+  }
+
+  .description {
+    color: #a1a1aa;
+    font-size: 15px;
+    line-height: 2;
+  }
+
+  @media (max-width: 768px) {
+    .engineering-hero {
+      padding: 80px 24px 64px;
+    }
+  }
+</style>

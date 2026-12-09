@@ -1,0 +1,1343 @@
+
+---
+import BaseLayout from "../../../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout>
+  <main class="rc-tool">
+    <div class="container">
+
+      <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a>
+        <span>/</span>
+        <a href="/engineering/">Engineering</a>
+        <span>/</span>
+        <a href="/engineering/tools/">Design Tools</a>
+        <span>/</span>
+        <span aria-current="page">RC Delay Circuit</span>
+      </nav>
+
+      <header class="tool-header">
+        <div class="section-label">
+          <span></span>
+          CIRCUIT DESIGN / 01
+        </div>
+
+        <h1>RC Delay Circuit.</h1>
+
+        <p class="tagline">
+          Understand the response.
+        </p>
+
+        <p class="description">
+          RC充放電回路の時定数・遅延時間を計算し、
+          コンデンサの電圧波形を可視化します。
+        </p>
+      </header>
+
+      <div class="workspace">
+
+        <!-- 入力パネル -->
+        <section class="panel settings-panel">
+
+          <div class="panel-heading">
+            <span>01</span>
+            PARAMETERS
+          </div>
+
+          <h2>Design Parameters</h2>
+
+          <div class="mode-switch">
+            <button
+              type="button"
+              class="active"
+              data-mode="charge"
+              aria-pressed="true"
+            >
+              Charging
+            </button>
+
+            <button
+              type="button"
+              data-mode="discharge"
+              aria-pressed="false"
+            >
+              Discharging
+            </button>
+          </div>
+
+          <!-- 回路図 -->
+          <div class="circuit">
+            <svg
+              viewBox="0 0 340 180"
+              role="img"
+              aria-label="RC equivalent circuit"
+            >
+              <g
+                fill="none"
+                stroke="#bfc0c6"
+                stroke-width="1.6"
+                stroke-linejoin="round"
+              >
+                <path d="M35 75 V40 H90" />
+
+                <path
+                  d="M90 40
+                     l5 -8 10 16
+                     10 -16 10 16
+                     10 -16 10 16
+                     5 -8 H265"
+                />
+
+                <path d="M220 40 V85" />
+                <path d="M202 85 H238" />
+                <path d="M202 94 H238" />
+                <path d="M220 94 V140 H35 V105" />
+
+                <circle cx="35" cy="90" r="15" />
+
+                <path d="M30 84 H40 M35 79 V89" />
+                <path d="M30 98 H40" />
+
+                <path
+                  d="M220 140 V150
+                     M208 150 H232
+                     M212 155 H228
+                     M217 160 H223"
+                />
+
+                <circle
+                  cx="220"
+                  cy="40"
+                  r="3"
+                  fill="#E5F500"
+                  stroke="none"
+                />
+
+                <circle cx="265" cy="40" r="3" />
+              </g>
+
+              <g fill="#bfc0c6" font-size="12">
+                <text
+                  id="circuit-r"
+                  x="120"
+                  y="20"
+                  text-anchor="middle"
+                >
+                  R
+                </text>
+
+                <text id="circuit-c" x="245" y="94">
+                  C
+                </text>
+
+                <text id="circuit-v" x="55" y="94">
+                  5 V
+                </text>
+
+                <text
+                  id="circuit-initial"
+                  x="245"
+                  y="110"
+                  font-size="10"
+                ></text>
+
+                <text x="275" y="44" fill="#E5F500">
+                  Vout
+                </text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 設計条件 -->
+          <div class="input-group">
+            <label for="resistance">
+              Resistance
+              <small>抵抗値</small>
+            </label>
+
+            <div class="input-unit">
+              <input
+                id="resistance"
+                type="number"
+                value="100"
+                min="0.000001"
+                step="any"
+              />
+
+              <select id="r-unit" aria-label="Resistance unit">
+                <option value="1">Ω</option>
+                <option value="1000" selected>kΩ</option>
+                <option value="1000000">MΩ</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="capacitance">
+              Capacitance
+              <small>静電容量</small>
+            </label>
+
+            <div class="input-unit">
+              <input
+                id="capacitance"
+                type="number"
+                value="1"
+                min="0.000001"
+                step="any"
+              />
+
+              <select id="c-unit" aria-label="Capacitance unit">
+                <option value="1e-12">pF</option>
+                <option value="1e-9">nF</option>
+                <option value="1e-6" selected>µF</option>
+                <option value="1e-3">mF</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="input-voltage">
+              <span id="voltage-label">Input Voltage</span>
+              <small id="voltage-label-jp">入力電圧</small>
+            </label>
+
+            <div class="input-unit">
+              <input
+                id="input-voltage"
+                type="number"
+                value="5"
+                min="0"
+                step="any"
+              />
+              <span class="unit">V</span>
+            </div>
+          </div>
+
+          <div class="input-group">
+            <label for="threshold">
+              Threshold Voltage
+              <small>閾値電圧</small>
+            </label>
+
+            <div class="input-unit">
+              <input
+                id="threshold"
+                type="number"
+                value="2.5"
+                min="0"
+                step="any"
+              />
+              <span class="unit">V</span>
+            </div>
+          </div>
+
+          <p id="error-message" role="alert" hidden></p>
+
+          <button id="reset-button" type="button">
+            Reset Parameters
+          </button>
+
+        </section>
+
+        <!-- 計算結果パネル -->
+        <section class="panel results-panel">
+
+          <div class="panel-heading">
+            <span>02</span>
+            ANALYSIS
+          </div>
+
+          <h2>Calculation Results</h2>
+
+          <div class="result-grid" aria-live="polite">
+
+            <div class="result-card">
+              <span>TIME CONSTANT</span>
+              <small>時定数 τ</small>
+              <strong id="tau-result">100 ms</strong>
+            </div>
+
+            <div class="result-card">
+              <span>DELAY TIME</span>
+              <small>遅延時間</small>
+              <strong id="delay-result">69.315 ms</strong>
+            </div>
+
+            <div class="result-card">
+              <span>INITIAL CURRENT</span>
+              <small>初期電流の絶対値</small>
+              <strong id="current-result">50 µA</strong>
+            </div>
+
+            <div class="result-card">
+              <span>THRESHOLD RATIO</span>
+              <small>閾値電圧比</small>
+              <strong id="ratio-result">50 %</strong>
+            </div>
+
+          </div>
+
+          <div class="graph-header">
+            <h3>Voltage Response</h3>
+            <span>REAL-TIME ANALYSIS</span>
+          </div>
+
+          <div class="graph-container">
+
+            <svg
+              id="response-graph"
+              viewBox="0 0 760 420"
+              role="img"
+              aria-label="Capacitor voltage response graph"
+            >
+              <g id="graph-grid"></g>
+              <g id="graph-labels"></g>
+
+              <path
+                d="M65 25 V350 H735"
+                stroke="#74767d"
+                stroke-width="1"
+                fill="none"
+              />
+
+              <line
+                id="threshold-line"
+                stroke="#92949c"
+                stroke-width="1"
+                stroke-dasharray="6 6"
+              />
+
+              <line
+                id="delay-line"
+                stroke="#E5F500"
+                stroke-width="1"
+                stroke-dasharray="5 5"
+              />
+
+              <path
+                id="response-curve"
+                stroke="#E5F500"
+                stroke-width="2.5"
+                fill="none"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+
+              <circle
+                id="threshold-point"
+                r="5"
+                fill="#E5F500"
+              />
+
+              <text
+                id="graph-time-label"
+                x="400"
+                y="407"
+                fill="#92949c"
+                font-size="12"
+                text-anchor="middle"
+              >
+                Time [ms]
+              </text>
+
+              <text
+                x="15"
+                y="187"
+                fill="#92949c"
+                font-size="12"
+                text-anchor="middle"
+                transform="rotate(-90 15 187)"
+              >
+                Voltage [V]
+              </text>
+            </svg>
+
+            <div class="graph-legend">
+              <span>
+                <i class="legend-wave"></i>
+                Capacitor Voltage
+              </span>
+
+              <span>
+                <i class="legend-threshold"></i>
+                Threshold
+              </span>
+            </div>
+
+          </div>
+
+          <div class="analysis-note">
+            <span>ANALYSIS NOTE</span>
+            <p id="analysis-text"></p>
+          </div>
+
+        </section>
+      </div>
+
+      <!-- 計算理論 -->
+      <section class="theory-section">
+
+        <div class="section-label">
+          <span></span>
+          03 / DESIGN THEORY
+        </div>
+
+        <h2>Design Equations.</h2>
+
+        <p class="description">
+          RC回路の基本式と遅延時間の導出
+        </p>
+
+        <div class="theory-grid">
+
+          <article class="theory-card">
+            <span>01 / TIME CONSTANT</span>
+            <h3>時定数</h3>
+
+            <div class="equation">
+              τ = RC
+            </div>
+
+            <p>
+              時定数は抵抗値と静電容量の積で表されます。
+              充電時には最終電圧の約63.2%、
+              放電時には初期電圧の約36.8%に
+              到達する時間です。
+            </p>
+          </article>
+
+          <article class="theory-card">
+            <span>02 / VOLTAGE RESPONSE</span>
+            <h3>コンデンサ電圧</h3>
+
+            <div class="equation" id="voltage-equation">
+              Vc(t) = Vin × (1 − e⁻ᵗ/ᴿᶜ)
+            </div>
+
+            <p id="voltage-explanation">
+              初期電圧0 Vのコンデンサに直流電圧を
+              印加すると、コンデンサ電圧は
+              指数関数的に上昇します。
+            </p>
+          </article>
+
+          <article class="theory-card">
+            <span>03 / DELAY TIME</span>
+            <h3>遅延時間</h3>
+
+            <div class="equation" id="delay-equation">
+              td = −RC × ln(1 − Vth/Vin)
+            </div>
+
+            <p>
+              コンデンサ電圧が設定した閾値電圧に
+              到達するまでの時間を算出します。
+            </p>
+          </article>
+
+        </div>
+
+        <div class="design-notice">
+          <h3>Design Considerations</h3>
+
+          <p>
+            本ツールは理想的な一次RC回路を対象としています。
+            実際の回路設計では、抵抗・コンデンサの公差、
+            温度特性、DCバイアス特性、漏れ電流、
+            電源の出力インピーダンスおよび
+            後段回路の入力インピーダンスを考慮してください。
+          </p>
+        </div>
+
+      </section>
+
+      <footer class="tool-footer">
+        <a href="/engineering/tools/">
+          ← Back to Design Tools
+        </a>
+
+        <span>ELVEXT / RC ENGINE / V1.0</span>
+      </footer>
+
+    </div>
+  </main>
+</BaseLayout>
+
+<script>
+  type Mode = "charge" | "discharge";
+
+  let mode: Mode = "charge";
+
+  const byId = <T extends HTMLElement | SVGElement>(
+    id: string
+  ): T => {
+    return document.getElementById(id) as unknown as T;
+  };
+
+  const resistance =
+    byId<HTMLInputElement>("resistance");
+
+  const capacitance =
+    byId<HTMLInputElement>("capacitance");
+
+  const rUnit =
+    byId<HTMLSelectElement>("r-unit");
+
+  const cUnit =
+    byId<HTMLSelectElement>("c-unit");
+
+  const inputVoltage =
+    byId<HTMLInputElement>("input-voltage");
+
+  const threshold =
+    byId<HTMLInputElement>("threshold");
+
+  const graphGrid =
+    byId<SVGGElement>("graph-grid");
+
+  const graphLabels =
+    byId<SVGGElement>("graph-labels");
+
+  const curve =
+    byId<SVGPathElement>("response-curve");
+
+  const thresholdLine =
+    byId<SVGLineElement>("threshold-line");
+
+  const delayLine =
+    byId<SVGLineElement>("delay-line");
+
+  const thresholdPoint =
+    byId<SVGCircleElement>("threshold-point");
+
+  const graph =
+    byId<SVGSVGElement>("response-graph");
+
+  const error =
+    byId<HTMLParagraphElement>("error-message");
+
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  function format(value: number): string {
+    return Number(value.toPrecision(5)).toString();
+  }
+
+  function timeUnit(seconds: number) {
+    if (seconds >= 1) {
+      return { scale: 1, unit: "s" };
+    }
+
+    if (seconds >= 1e-3) {
+      return { scale: 1e3, unit: "ms" };
+    }
+
+    if (seconds >= 1e-6) {
+      return { scale: 1e6, unit: "µs" };
+    }
+
+    if (seconds >= 1e-9) {
+      return { scale: 1e9, unit: "ns" };
+    }
+
+    return { scale: 1e12, unit: "ps" };
+  }
+
+  function formatTime(seconds: number): string {
+    const { scale, unit } = timeUnit(seconds);
+    return `${format(seconds * scale)} ${unit}`;
+  }
+
+  function formatCurrent(amps: number): string {
+    if (amps >= 1) {
+      return `${format(amps)} A`;
+    }
+
+    if (amps >= 1e-3) {
+      return `${format(amps * 1e3)} mA`;
+    }
+
+    if (amps >= 1e-6) {
+      return `${format(amps * 1e6)} µA`;
+    }
+
+    if (amps >= 1e-9) {
+      return `${format(amps * 1e9)} nA`;
+    }
+
+    return `${format(amps * 1e12)} pA`;
+  }
+
+  function createSvg(
+    tag: string,
+    attributes: Record<string, string | number>,
+    parent: SVGElement,
+    content?: string
+  ) {
+    const element = document.createElementNS(svgNS, tag);
+
+    Object.entries(attributes).forEach(([key, value]) => {
+      element.setAttribute(key, String(value));
+    });
+
+    if (content !== undefined) {
+      element.textContent = content;
+    }
+
+    parent.appendChild(element);
+    return element;
+  }
+
+  function setLine(
+    line: SVGLineElement,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number
+  ) {
+    line.setAttribute("x1", String(x1));
+    line.setAttribute("y1", String(y1));
+    line.setAttribute("x2", String(x2));
+    line.setAttribute("y2", String(y2));
+  }
+
+  function drawGraph(
+    tau: number,
+    delay: number,
+    voltage: number,
+    vth: number
+  ) {
+    const left = 65;
+    const right = 735;
+    const top = 25;
+    const bottom = 350;
+
+    const width = right - left;
+    const height = bottom - top;
+
+    const maxTime = Math.max(5 * tau, delay * 1.15);
+    const { scale, unit } = timeUnit(maxTime);
+
+    graphGrid.replaceChildren();
+    graphLabels.replaceChildren();
+
+    const divisions = 5;
+
+    for (let i = 0; i <= divisions; i++) {
+      const x = left + width * i / divisions;
+      const y = bottom - height * i / divisions;
+
+      createSvg("line", {
+        x1: x,
+        y1: top,
+        x2: x,
+        y2: bottom,
+        stroke: "#303136",
+        "stroke-width": 0.8,
+      }, graphGrid);
+
+      createSvg("line", {
+        x1: left,
+        y1: y,
+        x2: right,
+        y2: y,
+        stroke: "#303136",
+        "stroke-width": 0.8,
+      }, graphGrid);
+
+      createSvg("text", {
+        x: x,
+        y: bottom + 23,
+        fill: "#92949c",
+        "font-size": 11,
+        "text-anchor": "middle",
+      }, graphLabels,
+        format(maxTime * i / divisions * scale)
+      );
+
+      createSvg("text", {
+        x: left - 12,
+        y: y + 4,
+        fill: "#92949c",
+        "font-size": 11,
+        "text-anchor": "end",
+      }, graphLabels,
+        format(voltage * i / divisions)
+      );
+    }
+
+    const points: string[] = [];
+
+    for (let i = 0; i <= 400; i++) {
+      const t = maxTime * i / 400;
+
+      const normalized = mode === "charge"
+        ? -Math.expm1(-t / tau)
+        : Math.exp(-t / tau);
+
+      const x = left + width * i / 400;
+      const y = bottom - height * normalized;
+
+      points.push(
+        `${i === 0 ? "M" : "L"}${x.toFixed(3)} ${y.toFixed(3)}`
+      );
+    }
+
+    curve.setAttribute("d", points.join(" "));
+
+    const thresholdY =
+      bottom - height * vth / voltage;
+
+    const delayX =
+      left + width * delay / maxTime;
+
+    setLine(
+      thresholdLine,
+      left,
+      thresholdY,
+      right,
+      thresholdY
+    );
+
+    setLine(
+      delayLine,
+      delayX,
+      thresholdY,
+      delayX,
+      bottom
+    );
+
+    thresholdPoint.setAttribute("cx", String(delayX));
+    thresholdPoint.setAttribute("cy", String(thresholdY));
+
+    byId<SVGTextElement>("graph-time-label").textContent =
+      `Time [${unit}]`;
+  }
+
+  function update() {
+    const R = resistance.valueAsNumber * Number(rUnit.value);
+    const C = capacitance.valueAsNumber * Number(cUnit.value);
+    const V = inputVoltage.valueAsNumber;
+    const Vth = threshold.valueAsNumber;
+
+    const tau = R * C;
+
+    const valid =
+      [R, C, V, Vth, tau].every(Number.isFinite) &&
+      R > 0 &&
+      C > 0 &&
+      tau > 0 &&
+      V > 0 &&
+      Vth > 0 &&
+      Vth < V;
+
+    byId("circuit-r").textContent =
+      `R = ${resistance.value} ${rUnit.selectedOptions[0].text}`;
+
+    byId("circuit-c").textContent =
+      `C = ${capacitance.value} ${cUnit.selectedOptions[0].text}`;
+
+    byId("circuit-v").textContent =
+      mode === "charge" ? `${inputVoltage.value} V` : "0 V";
+
+    byId("circuit-initial").textContent =
+      mode === "discharge"
+        ? `V₀ = ${inputVoltage.value} V`
+        : "";
+
+    const ratio = Vth / V;
+
+    const delay = mode === "charge"
+      ? -tau * Math.log1p(-ratio)
+      : -tau * Math.log(ratio);
+
+    const current = V / R;
+
+    if (
+      !valid ||
+      !Number.isFinite(delay) ||
+      !Number.isFinite(current) ||
+      !Number.isFinite(Math.max(5 * tau, delay * 1.15)) ||
+      delay <= 0
+    ) {
+      error.hidden = false;
+
+      error.textContent =
+        "R・C・電圧には有効な正の値を入力し、" +
+        "閾値電圧は入力電圧または初期電圧未満に設定してください。";
+
+      [
+        "tau-result",
+        "delay-result",
+        "current-result",
+        "ratio-result",
+      ].forEach(id => {
+        byId(id).textContent = "—";
+      });
+
+      graph.style.visibility = "hidden";
+
+      byId("analysis-text").textContent =
+        "入力条件を確認してください。";
+
+      return;
+    }
+
+    error.hidden = true;
+    graph.style.visibility = "visible";
+
+    byId("tau-result").textContent = formatTime(tau);
+
+    byId("delay-result").textContent = formatTime(delay);
+
+    byId("current-result").textContent =
+      formatCurrent(current);
+
+    byId("ratio-result").textContent =
+      `${format(ratio * 100)} %`;
+
+    drawGraph(tau, delay, V, Vth);
+
+    byId("analysis-text").textContent =
+      `時定数は ${formatTime(tau)} です。` +
+      `コンデンサ電圧は ${formatTime(delay)} 後に` +
+      `閾値電圧 ${format(Vth)} V に到達します。` +
+      `これは時定数の ${format(delay / tau)} 倍に相当します。`;
+  }
+
+  function setMode(nextMode: Mode) {
+    mode = nextMode;
+
+    document
+      .querySelectorAll<HTMLButtonElement>("[data-mode]")
+      .forEach(button => {
+        const active = button.dataset.mode === mode;
+
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+
+    byId("voltage-label").textContent =
+      mode === "charge" ? "Input Voltage" : "Initial Voltage";
+
+    byId("voltage-label-jp").textContent =
+      mode === "charge" ? "入力電圧" : "初期電圧";
+
+    byId("voltage-equation").textContent =
+      mode === "charge"
+        ? "Vc(t) = Vin × (1 − exp(−t/RC))"
+        : "Vc(t) = V₀ × exp(−t/RC)";
+
+    byId("delay-equation").textContent =
+      mode === "charge"
+        ? "td = −RC × ln(1 − Vth/Vin)"
+        : "td = −RC × ln(Vth/V₀)";
+
+    byId("voltage-explanation").textContent =
+      mode === "charge"
+        ? "初期電圧0 Vのコンデンサに直流電圧を印加すると、コンデンサ電圧は指数関数的に上昇します。"
+        : "初期電圧V₀のコンデンサを抵抗を介して放電すると、コンデンサ電圧は指数関数的に低下します。";
+
+    update();
+  }
+
+  [
+    resistance,
+    capacitance,
+    inputVoltage,
+    threshold,
+  ].forEach(element => {
+    element.addEventListener("input", update);
+  });
+
+  [rUnit, cUnit].forEach(element => {
+    element.addEventListener("change", update);
+  });
+
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-mode]")
+    .forEach(button => {
+      button.addEventListener("click", () => {
+        setMode(
+          button.dataset.mode === "discharge"
+            ? "discharge"
+            : "charge"
+        );
+      });
+    });
+
+  byId("reset-button").addEventListener("click", () => {
+    resistance.value = "100";
+    capacitance.value = "1";
+    rUnit.value = "1000";
+    cUnit.value = "1e-6";
+    inputVoltage.value = "5";
+    threshold.value = "2.5";
+
+    setMode("charge");
+  });
+
+  setMode("charge");
+</script>
+
+<style>
+  .rc-tool {
+    padding-block: 40px 0;
+  }
+
+  .breadcrumb {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--color-muted);
+  }
+
+  .breadcrumb a:hover,
+  .breadcrumb [aria-current="page"] {
+    color: var(--color-primary);
+  }
+
+  .tool-header {
+    padding-block: 72px 64px;
+  }
+
+  .section-label {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    letter-spacing: 0.18em;
+    color: var(--color-primary);
+  }
+
+  .section-label > span {
+    width: 32px;
+    height: 2px;
+    background: var(--color-primary);
+  }
+
+  h1 {
+    margin: 24px 0 0;
+    font-size: clamp(42px, 6vw, 84px);
+    line-height: 1.05;
+    letter-spacing: -0.05em;
+  }
+
+  .tagline {
+    margin: 20px 0;
+    font-size: clamp(22px, 3vw, 36px);
+    color: var(--color-primary);
+    letter-spacing: -0.03em;
+  }
+
+  .description {
+    color: var(--color-muted);
+    font-size: 14px;
+    line-height: 2;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+  }
+
+  .panel {
+    min-width: 0;
+    padding: 28px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+  }
+
+  .panel-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+  }
+
+  .panel-heading span {
+    color: var(--color-primary);
+  }
+
+  .panel h2 {
+    margin: 16px 0 28px;
+    font-size: 24px;
+    letter-spacing: -0.04em;
+  }
+
+  .mode-switch {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    border: 1px solid var(--color-border);
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  .mode-switch button {
+    padding: 12px 6px;
+    border: none;
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 13px;
+  }
+
+  .mode-switch button.active {
+    background: var(--color-primary);
+    color: #101114;
+    font-weight: 600;
+  }
+
+  .circuit {
+    margin-block: 24px;
+    padding: 12px;
+    background: #151619;
+    border: 1px solid var(--color-border);
+  }
+
+  .circuit svg {
+    display: block;
+    width: 100%;
+  }
+
+  .input-group {
+    margin-bottom: 22px;
+  }
+
+  .input-group label {
+    display: block;
+    margin-bottom: 10px;
+    font-size: 14px;
+  }
+
+  .input-group label small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--color-muted);
+  }
+
+  .input-unit {
+    display: flex;
+    border: 1px solid var(--color-border);
+    background: #101114;
+  }
+
+  .input-unit:focus-within {
+    border-color: var(--color-primary);
+  }
+
+  .input-unit input {
+    min-width: 0;
+    width: 100%;
+    padding: 13px;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: #ffffff;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .input-unit select,
+  .input-unit .unit {
+    width: 76px;
+    flex-shrink: 0;
+    padding: 10px;
+    border: none;
+    border-left: 1px solid var(--color-border);
+    background: #18191d;
+    color: var(--color-primary);
+    font-size: 13px;
+  }
+
+  .input-unit .unit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #reset-button {
+    width: 100%;
+    margin-top: 8px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    background: transparent;
+    color: var(--color-muted);
+    font-size: 12px;
+  }
+
+  #reset-button:hover {
+    color: var(--color-primary);
+    border-color: var(--color-primary);
+  }
+
+  button:focus-visible,
+  select:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 3px;
+  }
+
+  #error-message {
+    color: #ff9b91;
+    font-size: 12px;
+    line-height: 1.8;
+  }
+
+  .result-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .result-card {
+    min-width: 0;
+    padding: 20px;
+    background: #101114;
+    border: 1px solid var(--color-border);
+  }
+
+  .result-card > span {
+    display: block;
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+
+  .result-card small {
+    display: block;
+    margin-top: 6px;
+    font-size: 11px;
+    color: var(--color-muted);
+  }
+
+  .result-card strong {
+    display: block;
+    margin-top: 18px;
+    color: var(--color-primary);
+    font-size: clamp(20px, 2.4vw, 34px);
+    font-weight: 500;
+    letter-spacing: -0.04em;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .graph-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 36px;
+    margin-bottom: 16px;
+  }
+
+  .graph-header h3 {
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .graph-header > span {
+    color: var(--color-primary);
+    font-size: 9px;
+    letter-spacing: 0.1em;
+  }
+
+  .graph-container {
+    padding: 16px;
+    background: #101114;
+    border: 1px solid var(--color-border);
+  }
+
+  #response-graph {
+    display: block;
+    width: 100%;
+  }
+
+  .graph-legend {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 24px;
+    padding: 8px 0 12px;
+    font-size: 11px;
+    color: var(--color-muted);
+  }
+
+  .graph-legend span {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .legend-wave {
+    width: 24px;
+    height: 2px;
+    background: var(--color-primary);
+  }
+
+  .legend-threshold {
+    width: 24px;
+    border-top: 1px dashed #92949c;
+  }
+
+  .analysis-note {
+    margin-top: 24px;
+    padding: 20px;
+    background: #191c15;
+    border-left: 2px solid var(--color-primary);
+  }
+
+  .analysis-note > span {
+    color: var(--color-primary);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+  }
+
+  .analysis-note p {
+    margin-bottom: 0;
+    color: #bfc0c6;
+    font-size: 13px;
+    line-height: 1.9;
+  }
+
+  .theory-section {
+    padding-block: 100px 64px;
+  }
+
+  .theory-section > h2 {
+    margin: 24px 0 12px;
+    font-size: clamp(32px, 5vw, 56px);
+    letter-spacing: -0.04em;
+  }
+
+  .theory-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin-top: 40px;
+  }
+
+  .theory-card {
+    padding: 28px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+  }
+
+  .theory-card > span {
+    color: var(--color-primary);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+  }
+
+  .theory-card h3 {
+    margin: 20px 0;
+    font-size: 20px;
+  }
+
+  .equation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100px;
+    padding: 16px;
+    background: #101114;
+    color: var(--color-primary);
+    font-family: "Cambria Math", Georgia, serif;
+    font-size: clamp(16px, 1.5vw, 22px);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  .theory-card p,
+  .design-notice p {
+    color: var(--color-muted);
+    font-size: 13px;
+    line-height: 2;
+  }
+
+  .design-notice {
+    margin-top: 32px;
+    padding: 24px;
+    border: 1px solid var(--color-border);
+  }
+
+  .design-notice h3 {
+    margin-top: 0;
+    font-size: 16px;
+  }
+
+  .design-notice p {
+    margin-bottom: 0;
+  }
+
+  .tool-footer {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 20px;
+    padding-block: 32px;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .tool-footer a {
+    color: var(--color-primary);
+    font-size: 13px;
+  }
+
+  .tool-footer span {
+    color: var(--color-muted);
+    font-size: 10px;
+    letter-spacing: 0.15em;
+  }
+
+  @media (max-width: 1000px) {
+    .workspace {
+      grid-template-columns: 1fr;
+    }
+
+    .theory-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 540px) {
+    .tool-header {
+      padding-block: 48px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .result-card {
+      padding: 14px;
+    }
+
+    .graph-container {
+      padding: 4px;
+    }
+
+    .theory-section {
+      padding-block: 64px 40px;
+    }
+
+    .theory-card {
+      padding: 20px;
+    }
+  }
+</style>
